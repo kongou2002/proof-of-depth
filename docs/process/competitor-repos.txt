@@ -1,0 +1,68 @@
+https://github.com/3074-boop/longtail-radar | Autonomous anomaly desk for Solana's long tail: Coingecko-ranked volume spikes, grounded research memos, Jupiter execution. Built for the Long Tail hackathon (AI Agents track).
+https://github.com/9799lune-ux/solana-token-diligence | Solana token due-diligence agent for Superteam Long Tail (CoinGecko data).
+https://github.com/Aditya-galaxy/monday-open | Forecasts the US stock open from tokenized stocks on Solana, grades every call. Long Tail (CoinGecko × Superteam) entry.
+https://github.com/Ayomikun0x/salary-or-gamble | AI agent that stress-tests crypto job offers: paste a token-salary offer and it replays 365 days of CoinGecko history (USD + GBP) to show the median month, the worst month, and how often pay fell below your floor. Refuses a verdict when vesting or denomination terms are missing. CoinGecko × Superteam Long Tail — AI Agents track. Data by CoinGecko.
+https://github.com/Ayomikun0x/surveyors-map-of-solana | A B.Tech surveyor maps the Solana ecosystem like land: every token a parcel sized by market cap, elevation from turnover, hatched "unsurveyed" where data is missing, re-surveyed daily with a published change log. CoinGecko × Superteam Long Tail — Analytics track. Data by CoinGecko.
+https://github.com/CryptoOpti5751/sol-stake-pulse-bot | Telegram bot that tracks Solana staking rewards (price, stakes, lifetime rewards, alerts. Built for the CoinGecko × Superteam Long Tail hackathon (Consumer Apps).
+https://github.com/Dmancanjam/long-tail-analytics | Three CoinGecko-powered analytics tools for Solana's long tail — a launchpad survival dashboard, a narrative rotation tracker, and a daily market recap generator. Built for the CoinGecko + Superteam Long Tail hackathon.
+https://github.com/GGGODLIN/linklock | Native Android solana: Payment Link Interceptor & Offline Ed25519 Rate-Lock Guard for Solana Seeker (CoinGecko x Superteam)
+https://github.com/GTU-Blockchain/tailpay | Solana Pay with any token: swap + exact USDC payment in one atomic tx (Seeker, CoinGecko data)
+https://github.com/Nughair/nisab | Nisab: zakat calculator and payer for Solana wallets (CoinGecko × Superteam Long Tail, Consumer Apps)
+https://github.com/PedroArnaldo/stableway | Get paid by Pix in Brazil or with any Solana token from anywhere, and settle in USDC. Live quotes in any currency plus liquidity and peg checks powered by CoinGecko API. Built for the Long Tail hackathon (CoinGecko × Superteam).
+https://github.com/Poomchaio/bahtroute | Know your baht before you send — Solana → Bitkub THB route finder (CoinGecko × Superteam hackathon)
+https://github.com/Redox-Coding/sides-app | Sides — pay for crypto-event tickets with any Solana token (CoinGecko × Superteam Long Tail hackathon)
+https://github.com/Wilivms/tailcast | Daily long-tail forecasting game for Solana Seeker. Coingecko API data, signed on Solana, scored with a Brier score.
+https://github.com/achdhaw/long-tail-coingecko-agent | Token due-diligence memo agent using CoinGecko, GeckoTerminal, and read-only Solana checks.
+https://github.com/admin-klipbit/sua-semana | Sua semana: the weekly and monthly wallet summary in KlipbitNeo. What moved your money, why, and every cost you paid. Solana + CoinGecko. Superteam Brasil x CoinGecko hackathon.
+https://github.com/anabrous1/long-tail-scout | Long-Tail Scout — AI agent that scans Solana long-tail tokens via the CoinGecko API and emits a scored, plain-language watchlist. Long Tail (CoinGecko x Solana) hackathon, AI Agents track.
+https://github.com/andrs0x-hue/cabal-check | Cabal Check — pre-swap Solana token safety checker for the Long Tail CoinGecko API Hackathon (Consumer Apps track). Paste a token address, get a 0-100 score and AMAN / HATI-HATI / JANGAN verdict.
+https://github.com/atlasalpha001-droid/solwatch-agent | SolWatch Agent: an AI agent that monitors Solana wallet tokens with CoinGecko data and gives plain-English risk alerts. Built for the CoinGecko Long Tail Solana hackathon.
+https://github.com/ava-works/tailscope | TailScope — long-tail token radar for Solana Seeker (CoinGecko Long Tail hackathon, Seeker track)
+https://github.com/bayusapta22/pegwatch-long-tail | PegWatch — Tokenized-Stock Premium Sentinel for Solana. Long Tail (CoinGecko API) Hackathon, AI Agents track.
+https://github.com/bolingzzz/launchpad-survival | Launchpad Survival Study — how many Solana launchpad tokens still have real liquidity after 7 and 30 days. Superteam Long Tail / CoinGecko.
+https://github.com/briantrivo/seekerradar-solana-mobile | Native Solana Seeker Long-Tail Alpha Radar powered by CoinGecko & Mobile Wallet Adapter
+https://github.com/damifresh/longtailx | Zero-dep long-tail analytics agent for the Coingecko x Superteam 'Long Tail' Solana hackathon. Live Coingecko data -> grounded narrative, events, self-contained SVG report, signed dry-run Solana transfer.
+https://github.com/damifresh/watch-tower | A grounded, autonomous token-mover for the Coingecko x Superteam 'Long Tail' Solana hackathon. Polls Coingecko, scores long-tail movers, and signs (but never broadcasts) a Solana SPL transfer.
+https://github.com/dedih09/whale-radar-ai | Solana whale tracker, gem scanner and AI analyst powered by CoinGecko. Superteam x CoinGecko Long Tail Hackathon 2026.
+https://github.com/dyqdiandian-create/tailwatch | TailWatch — autonomous Solana long-tail sentinel agent (DRY_RUN, mock SOL only). Long Tail: CoinGecko API hackathon on Solana, AI agents track.
+https://github.com/elpablo61/solpocket | SolPocket — your Solana tokens, in plain English, for the Long Tail CoinGecko API Hackathon.
+https://github.com/elpablo61/tailbrief | TailBrief — the Solana long-tail market digest for the Long Tail CoinGecko API Hackathon.
+https://github.com/elpablo61/tailsurge | TailSurge — the Solana trading-signal agent for the Long Tail CoinGecko API Hackathon.
+https://github.com/fehyee/specko-ai | Specko AI — Long Tail: CoinGecko-grounded Solana agent
+https://github.com/gangda665-boop/solana-pulse | Solana Pulse — a Solana ecosystem analytics dashboard (top 100 tokens, SOL price chart, trending pools) powered by CoinGecko data. Built for the CoinGecko × Superteam Long Tail hackathon (Analytics track).
+https://github.com/gangda665-boop/solanascope | SolanaScope — an AI due-diligence agent that scores any Solana token 0–100 with risk signals, powered by CoinGecko data. Built for the CoinGecko × Superteam Long Tail hackathon (AI Agents track).
+https://github.com/htyo00/solana-swapcheck | SwapCheck — check a Solana token in plain words, pay with any token, weekly wallet digest. Long Tail hackathon (CoinGecko + Superteam), Consumer Apps track.
+https://github.com/hzsherlock/exit-alarm | Wallet-aware rug-pull radar & 1-tap USDC exit for Solana Seeker (CoinGecko API + MWA + Native Kotlin Widget)
+https://github.com/inunanba/receipts-solana-token-memo | Receipts: check the receipts before you buy a Solana token. Memo sentences verified against stored CoinGecko + Solana data. Built for Long Tail (CoinGecko API x Superteam).
+https://github.com/jekisihabudin/solana-meme-coin-launch-radar | Solana meme coin launch radar — Long Tail CoinGecko API Hackathon (Analytics, Data & Media track)
+https://github.com/jeonja12/longtail-scout | LongTail Scout — Solana token due-diligence + new-pool scout agent (Superteam Earn Long Tail CoinGecko API Hackathon, AI Agents track)
+https://github.com/lopeselio/exit-value | What your Solana wallet is really worth: slippage-adjusted exit value for long-tail tokens. Long Tail CoinGecko API hackathon.
+https://github.com/luckyyesno/xstock-premium-radar | xStock Premium Radar — live premium of tokenized US stocks (xStocks) vs their underlying equities, with Solana on-chain supply. Built for the CoinGecko × Superteam Long Tail hackathon.
+https://github.com/maruthalabs/coingecko-dd-agent | Solana token due-diligence agent on true CoinGecko data: 8 named checks, score breakdown that sums to the verdict, coverage printed, every figure sourced, unknowns labeled. Marutha Labs × CoinGecko × Superteam Long Tail.
+https://github.com/mashharuki/longtail-coingecko-hackathon | 
+https://github.com/melatim80186/long-tail-coingecko-agent | MCP server + CLI agent for grounded Solana long-tail due diligence on live CoinGecko data. Long Tail hackathon (CoinGecko API x Superteam), AI Agents track.
+https://github.com/metopq/seeker-lens | SeekerLens — Scan Before You Buy on Solana Seeker (CoinGecko Long Tail Hackathon)
+https://github.com/mulaidariawal2405-svg/tailwatch | TailWatch — Long-tail Solana token screener with risk scoring and paper trading, powered by CoinGecko API. Built for the Long Tail CoinGecko API Hackathon on Solana.
+https://github.com/mulaidariawal2405-svg/why-did-it-move | Why Did It Move? Paste any Solana token, get a short sourced memo explaining why its price moved. Long Tail CoinGecko API Hackathon, AI Agents track.
+https://github.com/musknguyen-dev/kibo-seeker | Kibo: a plush 3D pet that looks after your Solana wallet. Native Android for Seeker, CoinGecko data at the core.
+https://github.com/navedahmed395-create/long-tail-reality-check-sol | Long Tail Reality Check: how real is Solana's long tail? CoinGecko API data dashboard. Live: https://long-tail-reality-check-sol.netlify.app
+https://github.com/neuralmint/tidepool | Tidepool — the $10k exit test for Solana’s long tail (Coingecko Long Tail hackathon)
+https://github.com/profit44/gio-longtail-intelligence | GIO Longtail Intelligence: an autonomous, evidence-first research agent for Solana's long tail. CoinGecko API + Solana on-chain cross-checks, transparent scoring, public hash-chained track record.
+https://github.com/psyto/sellable | Perp settings for any Solana token from how much of it can actually be sold: margins, liquidation fee and OI cap for Percolator, published on-chain as a feed its matcher reads on every fill. Same model gives lending LTVs; each verdict is checked against what the price did next. Solana Perps & PM and CoinGecko × Superteam Long Tail hackathons.
+https://github.com/raychanAA44/longtail-regime-radar | Long-Tail Regime Radar — market-regime scoring for the crypto long tail (ranks 101–500), powered by the CoinGecko API with a Solana ecosystem view and CMC cross-checks. Built for the CoinGecko × Superteam Long Tail hackathon.
+https://github.com/redwing-381/long-tail-seeker | Solana Seeker mobile app for the Long Tail (CoinGecko API x Superteam) hackathon
+https://github.com/regeee123/long-tail-scout | Deterministic Solana new-pool due-diligence agent — CoinGecko × Superteam Long Tail hackathon (AI Agents track)
+https://github.com/s4ztz4bnf6-maker/longtail-sentinel | Long-Tail Sentinel – autonomous AI agent for long-tail Solana token risk (CoinGecko × Superteam)
+https://github.com/sanjaysargam/exit-guard | Rug, dev-dump and liquidity-pull alerts with a one-tap exit for Solana Seeker. CoinGecko on-chain data + Mobile Wallet Adapter + Jupiter.
+https://github.com/sera0x/tailwatch | TailWatch — Telegram bot that watches long-tail Solana tokens via the CoinGecko API and alerts on price moves and volume spikes. Built for the Long Tail CoinGecko API Hackathon on Solana (AI Agents track).
+https://github.com/seras-ui/paperswap | PaperSwap — practice trading Solana tokens with fake money and live CoinGecko prices. Built for the Long Tail hackathon (CoinGecko × Superteam), Trading & Financial Markets track.
+https://github.com/seras-ui/solanascope | SolanaScope — a daily Solana market briefing in plain English, with a shareable daily card. Built for the Long Tail hackathon (CoinGecko × Superteam), Analytics, Data & Media track.
+https://github.com/seras-ui/tokendetective | TokenDetective — an autonomous agent that investigates Solana tokens step by step and writes a plain-English case report. Built for the Long Tail hackathon (CoinGecko × Superteam), AI Agents track.
+https://github.com/sieralabs/baserate | Live survival odds for any Solana token — paste a pool, get calibrated cohort odds with Wilson 95% CI. CoinGecko × Superteam Long Tail.
+https://github.com/sieralabs/haul | Non-custodial Seeker Vault Inbox for Solana Mobile — CoinGecko telemetry, Jupiter ExactIn quotes, Token-2022 SGT guardrails & SPL rent reclaim
+https://github.com/singafaris/long-tail-coingecko-agent | 
+https://github.com/umarshareef0165-netizen/coingecko-copilot | CoinGecko Copilot — AI agent answering crypto questions on live CoinGecko data + Solana read-only lookups. Long Tail: CoinGecko API Hackathon (AI Agents track).
+https://github.com/vanmuse/long-tail-scout | Longtail Scout — autonomous AI research agent for Solana's long tail (CoinGecko Long Tail hackathon, AI Agents track)
+https://github.com/vardekxyz/vardek-liquidity-replay-long-tail | Vardek Liquidity Replay — CoinGecko × Superteam Long Tail submission
+https://github.com/wenwijaya/long-tail-rug-radar | Paste a Solana mint -> CoinGecko on-chain data + Solana RPC checks -> transparent explained rug-risk score. Long Tail: CoinGecko API Hackathon on Solana.
+https://github.com/xdian648-max/token-due-diligence-agent | Token due-diligence agent — CoinGecko × Superteam Long Tail hackathon (AI Agents track)

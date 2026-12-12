@@ -1,0 +1,105 @@
+name: Measure and publish Proof of Depth
+
+on:
+  schedule:
+    - cron: "3,18,33,48 * * * *"
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proof-of-depth-pages
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref_name == github.event.repository.default_branch && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    outputs:
+      revision: ${{ steps.commit.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install measurement dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Capture the live fixtures and publish
+        env:
+          COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
+        run: |
+          if [[ -z "$COINGECKO_PRO_API_KEY" ]]; then
+            echo "::error::Configure the COINGECKO_PRO_API_KEY repository secret."
+            exit 1
+          fi
+          capture() {
+            pnpm --filter @longtail/measure run capture --pool "$1" --minutes 3 \
+              --input-decimals 6 --size-base-units "$2" --out "$GITHUB_WORKSPACE/data/live/$3"
+          }
+          capture 45YzTFoNHrkgvg2UDmCGGALhYcarVXutu3C3Y4bwBkWX 4000000000000 ta-live &
+          ta_pid=$!
+          capture 4QNPHRToed63LdB5WzM1uBcZvPpsTXKj7wJ3ohgmV9Rb 460000000000000 town-live &
+          town_pid=$!
+          failed=0
+          wait "$ta_pid" || failed=1
+          wait "$town_pid" || failed=1
+          if [[ "$failed" == 1 ]]; then exit 1; fi
+          pnpm --filter @longtail/measure run publish
+      - name: Commit the public data
+        id: commit
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git add -- web/public/data/
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' \
+                -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                commit -m 'Refresh Proof of Depth evidence'
+            git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+          fi
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  pages:
+    if: >-
+      ${{ always() && github.ref_name == github.event.repository.default_branch &&
+          (needs.refresh.result == 'success' || (github.event_name == 'push' && needs.refresh.result == 'skipped')) }}
+    needs: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.refresh.outputs.revision || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/configure-pages@v5
+      - name: Build web app
+        working-directory: web
+        run: npm ci && npm run build
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/dist
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

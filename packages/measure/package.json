@@ -1,0 +1,22 @@
+{
+  "name": "@longtail/measure",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "capture": "tsx src/capture.ts",
+    "test": "tsx --test src/*.test.ts",
+    "typecheck": "tsc -p .",
+    "publish": "tsx src/publish.ts"
+  },
+  "dependencies": {
+    "@longtail/cg": "workspace:*",
+    "@longtail/evidence": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0"
+  }
+}

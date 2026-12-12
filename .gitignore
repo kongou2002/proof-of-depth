@@ -1,0 +1,9 @@
+.keys/
+**/*keypair*.json
+.env
+node_modules/
+target/
+web/dist/
+data/settle.log
+*.log
+.DS_Store

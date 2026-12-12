@@ -1,0 +1,1 @@
+{"name":"@longtail/evidence","version":"1.0.0","private":true,"type":"module","exports":{".":"./src/index.ts","./schema":"./schema.json"},"scripts":{"typecheck":"tsc -p ."},"devDependencies":{"@types/node":"^20.19.0"}}

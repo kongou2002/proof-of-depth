@@ -1,0 +1,480 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proof of Depth evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "agreement",
+    "observations",
+    "context",
+    "summary"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "agreement": {
+      "$ref": "#/$defs/agreement"
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/observation"
+      }
+    },
+    "context": {
+      "$ref": "#/$defs/context"
+    },
+    "summary": {
+      "$ref": "#/$defs/summary"
+    }
+  },
+  "$defs": {
+    "agreement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agreementId",
+        "poolAddress",
+        "dex",
+        "baseMint",
+        "quoteMint",
+        "orientation",
+        "sellSizeBaseUnits",
+        "inputDecimals",
+        "feeModel",
+        "maxShortfallBps",
+        "minCoveragePct",
+        "minPassRatePct",
+        "windowStart",
+        "windowEnd",
+        "samplingIntervalSeconds"
+      ],
+      "properties": {
+        "agreementId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "poolAddress": {
+          "type": "string",
+          "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+        },
+        "dex": {
+          "enum": [
+            "pumpswap"
+          ]
+        },
+        "baseMint": {
+          "type": "string",
+          "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+        },
+        "quoteMint": {
+          "type": "string",
+          "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+        },
+        "orientation": {
+          "enum": [
+            "BASE_TO_QUOTE",
+            "QUOTE_TO_BASE"
+          ]
+        },
+        "sellSizeBaseUnits": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,35}$"
+        },
+        "inputDecimals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18
+        },
+        "feeModel": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "bps"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "FIXED_OUTPUT_HAIRCUT"
+              ]
+            },
+            "bps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          }
+        },
+        "maxShortfallBps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "minCoveragePct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "minPassRatePct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "windowStart": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "windowEnd": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "samplingIntervalSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "endpoint",
+        "requestedAt",
+        "receivedAt"
+      ],
+      "properties": {
+        "provider": {
+          "enum": [
+            "pro",
+            "demo",
+            "geckoterminal"
+          ]
+        },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^/onchain/networks/solana/"
+        },
+        "requestedAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "receivedAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ts",
+        "source",
+        "baseBalance",
+        "quoteBalance",
+        "shortfallBps",
+        "pass",
+        "stale",
+        "missing",
+        "reason"
+      ],
+      "properties": {
+        "ts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "baseBalance": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,49})(?:\\.[0-9]{1,50})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quoteBalance": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,49})(?:\\.[0-9]{1,50})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shortfallBps": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "missing": {
+          "type": "boolean"
+        },
+        "reason": {
+          "enum": [
+            "HTTP_ERROR",
+            "POOL_MISMATCH",
+            "INVALID_COMPOSITION",
+            "OUTSIDE_SLOT",
+            null
+          ]
+        },
+        "pass": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "descriptive",
+        "ohlcv",
+        "volumeUsd24h",
+        "tradeCounts24h",
+        "top10HolderPct",
+        "sampledTradeCount",
+        "topWalletTradeSharePct",
+        "sources"
+      ],
+      "properties": {
+        "descriptive": {
+          "const": true
+        },
+        "ohlcv": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "candles",
+                "openUsd",
+                "closeUsd",
+                "highUsd",
+                "lowUsd",
+                "volumeUsd"
+              ],
+              "properties": {
+                "candles": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "openUsd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "closeUsd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "highUsd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "lowUsd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "volumeUsd": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "volumeUsd24h": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,49})(?:\\.[0-9]{1,50})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tradeCounts24h": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "buys",
+                "sells",
+                "uniqueTraders"
+              ],
+              "properties": {
+                "buys": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "sells": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "uniqueTraders": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "top10HolderPct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sampledTradeCount": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "topWalletTradeSharePct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expected",
+        "observed",
+        "passing",
+        "coveragePct",
+        "passRatePct",
+        "outcome",
+        "rule"
+      ],
+      "properties": {
+        "expected": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "observed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "passing": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "coveragePct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "passRatePct": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCONCLUSIVE"
+          ]
+        },
+        "rule": {
+          "enum": [
+            "BELOW_MIN_COVERAGE",
+            "BELOW_MIN_PASS_RATE",
+            "MET_THRESHOLDS"
+          ]
+        }
+      }
+    }
+  }
+}
