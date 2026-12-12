@@ -10,7 +10,8 @@
     "capture": "tsx src/capture.ts",
     "test": "tsx --test src/*.test.ts",
     "typecheck": "tsc -p .",
-    "publish": "tsx src/publish.ts"
+    "publish": "tsx src/publish.ts",
+    "recount": "tsx src/recount.ts"
   },
   "dependencies": {
     "@longtail/cg": "workspace:*",

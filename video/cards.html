@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+    html, body { margin: 0; height: 100%; background: #0a0b0d; color: #eceff4; font-family: Inter, sans-serif; overflow: hidden; }
+  .card { position: absolute; inset: 0; display: none; }
+  .card.on { display: flex; }
+  /* title */
+  #title { flex-direction: column; justify-content: center; padding-left: 200px; }
+  #title h1 { font: 700 112px/1.05 Inter; letter-spacing: -0.045em; margin: 0; opacity: 0; transform: translateY(14px); transition: all .8s cubic-bezier(.2,.8,.2,1); }
+  #title h1 em { font-style: normal; color: #ffd400; }
+  #title.go h1 { opacity: 1; transform: none; }
+  /* end */
+  #end { flex-direction: column; justify-content: center; align-items: center; gap: 22px; }
+  #end .wm { display: flex; align-items: center; gap: 18px; font: 600 44px Inter; letter-spacing: -0.02em; }
+  #end .claim { font: 600 60px/1.1 Inter; letter-spacing: -0.03em; }
+  #end .claim em { font-style: normal; color: #ffd400; }
+  #end .sub { font: 500 22px "JetBrains Mono"; color: #9aa3b2; }
+  #end .url { font: 500 26px "JetBrains Mono"; color: #eceff4; border: 1px solid #3a4150; padding: 10px 18px; border-radius: 6px; margin-top: 8px; }
+  /* terminal */
+  #term { flex-direction: column; padding: 70px 120px 0; }
+  .win { flex: 1; max-height: 860px; margin-top: 70px; background: #111318; border: 1px solid #3a4150; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .win .bar { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid #252a34; font: 500 13px "JetBrains Mono"; color: #9aa3b2; }
+  .win .bar i { width: 12px; height: 12px; border-radius: 50%; background: #3a4150; display: inline-block; }
+  .win .bar .ttl { flex: 1; text-align: center; margin-right: 60px; }
+  .win .speed { font: 600 12px "JetBrains Mono"; color: #0a0b0d; background: #9aa3b2; padding: 1px 6px; border-radius: 3px; }
+  pre { margin: 0; padding: 22px 26px; font: 500 21px/31px "JetBrains Mono"; white-space: pre-wrap; color: #eceff4; flex: 1; overflow: hidden; }
+  pre .hl { background: rgba(255,212,0,.14); outline: 1px solid rgba(255,212,0,.5); } pre .p { color: #ffd400; } pre .c { color: #9aa3b2; } pre .ok { color: #2bd47d; font-weight: 600; } pre .bad { color: #ff5a5f; } pre .w { color: #ff7a1a; }
+  /* json */
+  #json { flex-direction: column; padding: 150px 160px 0; }
+  #json .req { font: 500 24px "JetBrains Mono"; color: #9aa3b2; margin-bottom: 26px; }
+  #json .req b { color: #eceff4; font-weight: 600; }
+  #json .req .live { color: #2bd47d; }
+  #json pre { font-size: 22px; line-height: 33px; padding: 0; }
+  #json .k { color: #9aa3b2; } #json .s { color: #eceff4; } #json .n { color: #eceff4; }
+  #json .hot { background: rgba(255,212,0,.16); outline: 1px solid rgba(255,212,0,.6); border-radius: 3px; }
+  #json .hot .k { color: #ffd400; }
+</style>
+</head>
+<body>
+  <div id="title" class="card"><h1 id="t1"></h1></div>
+  <div id="end" class="card">
+    <div class="wm"><img src="../web/public/brand/mark.svg" width="64" height="64" alt="" />Proof of Depth</div>
+    <div class="claim">Pay for <em>depth</em>, not volume.</div>
+    <div class="sub">Data by CoinGecko API · settled on Solana devnet</div>
+    <div class="url">kongou2002.github.io/proof-of-depth</div>
+  </div>
+  <div id="term" class="card"><div class="win" style="width:100%"><div class="bar"><i></i><i></i><i></i><span class="ttl">bash — proof-of-depth</span><span class="speed" id="speed"></span></div><pre id="tp"></pre></div></div>
+  <div id="json" class="card"><div class="req" id="jr"></div><pre id="jp"></pre></div>
+<script>
+  const show = (id) => { document.querySelectorAll('.card').forEach(c => c.classList.toggle('on', c.id === id)); };
+  window.card = {
+    title(html) { show('title'); const t = document.getElementById('title'); document.getElementById('t1').innerHTML = html; t.classList.remove('go'); setTimeout(() => t.classList.add('go'), 60); },
+    end(sub) { show('end'); if (sub) document.querySelector('#end .sub').textContent = sub; },
+    term(speed) { show('term'); document.getElementById('tp').innerHTML = ''; document.getElementById('speed').textContent = speed || ''; },
+    // type a command char by char
+    async type(cmd, cps = 38) {
+      const p = document.getElementById('tp');
+      const line = document.createElement('span');
+      line.innerHTML = '<span class="p">$</span> ';
+      p.appendChild(line);
+      for (const ch of cmd) { line.append(ch); await new Promise(r => setTimeout(r, 1000 / cps)); }
+      p.append('\n');
+    },
+    async out(lines, delay = 60) {
+      const p = document.getElementById('tp');
+      for (const l of lines) { const s = document.createElement('span'); s.innerHTML = l + '\n'; p.appendChild(s); await new Promise(r => setTimeout(r, delay)); }
+    },
+    hot(n) { const spans = [...document.querySelectorAll('#tp > span')]; spans.slice(-n).forEach(s => s.classList.add('hl')); },
+    json(reqHtml, bodyHtml) { show('json'); document.getElementById('jr').innerHTML = reqHtml; document.getElementById('jp').innerHTML = bodyHtml; },
+  };
+</script>
+</body>
+</html>

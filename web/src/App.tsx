@@ -233,8 +233,10 @@ function Overview({ index, agreements, go }: { index: FixtureIndex[]; agreements
     const e = byTerms.get(f.termsHash);
     return f.fixture.endsWith("-180m") && !f.provisional && e && e.state !== pod.STATE.FUNDED && pod.OUTCOME_NAME[e.outcome] === f.outcome && e.evidenceHash === f.evidenceHash;
   });
-  const shown = settled.length === 2 ? settled : index.filter((f) => f.fixture.endsWith("-demo"));
-  const isEscrow = settled.length === 2;
+  // ?view=replay pins the five-slot replay pair (used by the demo video and for comparing with the escrow results)
+  const replayOnly = new URLSearchParams(location.search).get("view") === "replay";
+  const isEscrow = settled.length === 2 && !replayOnly;
+  const shown = isEscrow ? settled : index.filter((f) => f.fixture.endsWith("-demo"));
   const domain = useDomain(shown);
   return (
     <>

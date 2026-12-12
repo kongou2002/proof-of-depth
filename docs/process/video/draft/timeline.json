@@ -1,0 +1,77 @@
+[
+ {
+  "t": 9.37,
+  "text": "Similar volume. Two different results.",
+  "hold": 3600
+ },
+ {
+  "t": 15.39,
+  "text": "Token teams need a better test of liquidity than volume.",
+  "hold": 4600
+ },
+ {
+  "t": 21.31,
+  "text": "Both fixed sales started near one thousand dollars.",
+  "hold": 3940
+ },
+ {
+  "t": 27.59,
+  "text": "TA missed every valid sample. TOWN passed all four.",
+  "hold": 4270
+ },
+ {
+  "t": 33.07,
+  "text": "Four of five slots counted for each pool.",
+  "hold": 3940
+ },
+ {
+  "t": 37.58,
+  "text": "CoinGecko supplies each pool's token balances.",
+  "hold": 3600
+ },
+ {
+  "t": 41.18,
+  "text": "We estimate shortfall with a fixed one-percent output haircut.",
+  "hold": 4270
+ },
+ {
+  "t": 45.46,
+  "text": "The recount recalculates every sample from the raw tape.",
+  "hold": 4270
+ },
+ {
+  "t": 51.25,
+  "text": "The recomputed report matches the published SHA-256.",
+  "hold": 3610
+ },
+ {
+  "t": 57.7,
+  "text": "These separate three-hour agreements commit to their terms on devnet.",
+  "hold": 4600
+ },
+ {
+  "t": 63.66,
+  "text": "A named evaluator reports the result after the window closes.",
+  "hold": 4600
+ },
+ {
+  "t": 69.49,
+  "text": "The funded escrow is awaiting its evaluator.",
+  "hold": 3610
+ },
+ {
+  "t": 75.52,
+  "text": "Set a pool, sell size, limit and window.",
+  "hold": 3940
+ },
+ {
+  "t": 80.67,
+  "text": "Try custom funding with test funds on devnet.",
+  "hold": 3940
+ },
+ {
+  "t": 85.83,
+  "text": "Scheduled evaluation covers the two featured agreements.",
+  "hold": 3610
+ }
+]
