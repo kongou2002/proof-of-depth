@@ -7,7 +7,7 @@ import { execSync } from "node:child_process";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const RPC = "https://api.devnet.solana.com";
 const TOTAL = 7;
-const ESCROW = { town: "BsSPoaX5mAoxg9L9NZbcVAVC4dJX1Uj2EX6YjVssaysv", ta: "BzjkX9PS5pWpjgBQPBKBSYr57qCV7zP3on4PVyjK2bV1" };
+const ESCROW = { town: "BsSPoaX5mAoxg9L9NZbcVAVC4dJX1Uj2EX6YjVssaysv", ta: "BzjkX9PS5pWpjgBQPBKBSYr57qCV7zP3on4PVyjK2bV1", uof: "829qebN4aTGXpRoSbp1CKozCBCagr9SobtpsYdnDafZh" };
 
 async function rpc(method, params) {
   const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
@@ -37,10 +37,12 @@ async function verifiedSettlement(addr) {
   }
   return null;
 }
+const uof = await escrowState(ESCROW.uof);
 const townTx = town.state !== 1 ? await verifiedSettlement(ESCROW.town) : null;
 const taTx = ta.state !== 1 ? await verifiedSettlement(ESCROW.ta) : null;
-const SETTLED = !!(townTx && taTx);
-console.log("settled:", SETTLED, townTx?.line ?? "", "|", taTx?.line ?? "");
+const uofTx = uof.state !== 1 ? await verifiedSettlement(ESCROW.uof) : null;
+const SETTLED = !!(townTx && taTx && uofTx);
+console.log("settled:", SETTLED, "| town", townTx?.line ?? "", "| ta", taTx?.line ?? "", "| uof", uofTx?.line ?? "");
 
 const raw = JSON.parse(readFileSync(resolve(ROOT, "data/replay/town-demo/raw.ndjson"), "utf8").split("\n")[0]);
 const at = raw.response.data.attributes;
@@ -90,14 +92,16 @@ export const CAPS = {
   s2: { text: "We estimate shortfall with a fixed one-percent output haircut.", say: "We estimate the shortfall with a fixed one percent output haircut. No swap is executed." },
   c1: { text: "The recount recalculates every sample from the raw tape." },
   c2: { text: "The recomputed report matches the published SHA-256.", say: "The recomputed report matches the published SHA two fifty-six." },
-  e1: { text: "These separate three-hour agreements commit to their terms on devnet.", say: "Two separate three hour agreements commit to their terms on Solana devnet." },
+  e1: { text: "Three devnet escrows commit to their measurement terms." },
   e2: { text: "A named evaluator reports the result after the window closes." },
   w0: { text: "The three-hour measurement window is still open." },
-  t1: { text: "The escrow pays on pass and refunds otherwise." },
-  t2: { text: "This devnet transaction settled the escrow once.", say: "This devnet transaction settled the escrow, once." },
-  t3: { text: "The browser checks both hashes against the devnet escrow." },
+  t1: { text: "TOWN passed 56.5% of valid samples over three hours.", say: "Town passed fifty-six and a half percent of valid samples over three hours. It needed eighty." },
+  t1b: { text: "UOF passed its fifteen-minute window. Its provider was paid.", say: "U.O.F. passed its fifteen minute window. Its provider was paid." },
+  t2: { text: "This finalized devnet transaction released the test funds." },
+  t3: { text: "The browser matches both hashes against the UOF escrow.", say: "The browser matches both hashes against the U.O.F. escrow." },
   t4: { text: "Solana enforces payment. The named evaluator attests the measurement." },
-  y1: { text: "Any team can set a pool, sell size, limit and window.", say: "Any team can set up a pool, a sell size, a limit and a window, with test funds on devnet." },
+  y1: { text: "Preview the terms and try custom funding on devnet." },
+  t1a: { text: "Both three-hour escrows refunded the issuers." },
   end: { text: null, say: "Proof of Depth. Pay for depth, not volume." },
 };
 
@@ -195,17 +199,13 @@ export const scenes = [
       await a.goto(a.BASE + "#agreements");
       await a.step(5, TOTAL, "The escrow");
       await a.sleep(700);
-      await a.receipt("250 test USDC each", "escrow account state · devnet");
+      await a.receipt("3 agreements", "two three-hour windows · one fifteen-minute window");
       await a.hideCursor(false);
       const c = a.cap("e1");
-      await a.moveTo("tr.row >> nth=0 >> td >> nth=2", 900);
-      await a.moveTo("tr.row >> nth=1 >> td >> nth=2", 700);
+      await a.moveTo("tr.row:has-text('TA/SOL') >> td >> nth=1", 800);
+      await a.moveTo("tr.row:has-text('TOWN') >> td >> nth=1", 700);
+      await a.moveTo("tr.row:has-text('UOF') >> td >> nth=1", 700);
       await c;
-      await a.click("tr.row:has-text('TOWN')");
-      await a.receipt("Terms committed", "SHA-256 stored on the escrow");
-      await a.highlight(".grid3 .pane >> nth=1");
-      await a.cap("e2");
-      await a.highlight(null);
     },
   },
   {
@@ -218,24 +218,31 @@ export const scenes = [
         await a.cap("w0");
         return;
       }
-      await a.page.locator("button:has-text('Refresh')").click().catch(() => {});
-      await a.sleep(1500);
-      await a.moveTo("tr.row:has-text('TOWN') >> td >> nth=4", 900);
-      await a.receipt(`TOWN ${STATE_NAME[town.state].toLowerCase()} · TA ${STATE_NAME[ta.state].toLowerCase()}`, "observed on the devnet escrows");
+      await a.click("tr.row:has-text('TOWN')");
+      await a.scrollToEl(".grid3 > div:last-child .kpis", 70, 1200);
+      await a.receipt("100/177 passed", "TOWN · 80% required");
       await a.cap("t1");
+      await a.scrollTo(0, 1000);
+      await a.moveTo("tr.row:has-text('TOWN') >> td >> nth=4", 800);
+      await a.receipt("TA refunded · TOWN refunded", "TA 0/178 · TOWN 100/177");
+      await a.cap("t1a");
+      await a.click("tr.row:has-text('UOF')");
+      await a.scrollToEl(".grid3 > div:last-child .kpis", 70, 1200);
+      await a.receipt("15/15 passed · released", "UOF · 118 bps every slot · 100% coverage");
+      await a.cap("t1b");
       await a.uncap();
       await a.hideCursor(true);
-      await a.goto(`https://explorer.solana.com/tx/${townTx.sig}?cluster=devnet`, "load");
+      await a.goto(`https://explorer.solana.com/tx/${uofTx.sig}?cluster=devnet`, "load");
       await a.sleep(3000);
-      await a.receipt("Finalized on devnet", `tx ${townTx.sig.slice(0, 6)}…${townTx.sig.slice(-6)} · slot ${townTx.slot.toLocaleString("en-US")}`);
+      await a.receipt("Finalized on devnet", `tx ${uofTx.sig.slice(0, 6)}…${uofTx.sig.slice(-6)} · slot ${uofTx.slot.toLocaleString("en-US")}`);
       await a.cap("t2");
-      await a.scrollTo(900, 1800);
-      await a.sleep(1200);
+      await a.scrollTo(900, 1500);
+      await a.sleep(700);
       await clearBeat(a);
       await a.goto(a.BASE + "#agreements");
       await a.sleep(900);
       await a.hideCursor(false);
-      await a.click("tr.row:has-text('TOWN')");
+      await a.click("tr.row:has-text('UOF')");
       await a.scrollToEl("button:has-text('Verify in your browser')", 520);
       await a.click("button:has-text('Verify in your browser')");
       await a.sleep(700);
@@ -243,8 +250,6 @@ export const scenes = [
       if (ok === 2) await a.receipt("Terms match · evidence matches", "recomputed in your browser");
       else console.warn("verify did not show two matches:", ok);
       await a.cap("t3");
-      await a.receipt("Evaluator attestation", "recipient and timing enforced on devnet");
-      await a.cap("t4");
     },
   },
   {
@@ -254,12 +259,12 @@ export const scenes = [
       await a.hideCursor(true);
       await a.goto(a.BASE + "#new");
       await a.step(7, TOTAL, "Your pool");
-      await a.sleep(900);
-      await a.receipt("PumpSwap", "fixed-size sale model");
+      await a.sleep(700);
+      await a.receipt("PumpSwap", "fixed-size sale model · test funds");
       await a.hideCursor(false);
       const c = a.cap("y1");
-      await a.moveTo(".form", 1000, -150, -10);
-      await a.moveTo("text=Pool preview", 900, 0, 70);
+      await a.moveTo(".form", 900, -150, -10);
+      await a.moveTo(".note >> nth=-1", 900);
       await c;
     },
   },

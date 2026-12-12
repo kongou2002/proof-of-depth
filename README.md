@@ -22,8 +22,21 @@ Proof of Depth turns that question into a contract:
 The demo pair shows why this matters: **TA/SOL and TOWN/SOL had similar TVL (~$38k vs ~$56k) and similar 24h volume
 (~$4.5M vs ~$4.4M).** A sale worth about $1,000 when the terms were set had a modeled shortfall of ~565 bps in TA and
 ~440 bps in TOWN. Against a 500 bps ceiling, the TOWN replay passes and the TA replay fails. TVL and volume alone do not
-separate them. The same two pools also have three-hour escrows on devnet, settled by the evaluator after the window
-(see **Escrows** in the app).
+separate them.
+
+### Results on devnet (all settled)
+
+| Escrow | Pool | Window | Samples under 500 bps | Coverage | Outcome | Fee (250 test USDC) |
+|---|---|---|---|---|---|---|
+| [`829qeb…`](https://explorer.solana.com/address/829qebN4aTGXpRoSbp1CKozCBCagr9SobtpsYdnDafZh?cluster=devnet) | UOF/SOL (~$1.1M TVL) | 15 min | 15/15 (118 bps) | 100% | **PASS** | [paid to provider](https://explorer.solana.com/tx/cUdeLx1Z9hCEcQY26aQPhFTXw5bMrcUjY3TXWQtULFYLRrCr4L24wAbeJc9YDeaFbgzC4fauuQXjAZfgSvJ7Pqj?cluster=devnet) |
+| [`BsSPoa…`](https://explorer.solana.com/address/BsSPoaX5mAoxg9L9NZbcVAVC4dJX1Uj2EX6YjVssaysv?cluster=devnet) | TOWN/SOL | 3 h | 100/177 (56.5%, needs 80%) | 98.3% | FAIL | [refunded to team](https://explorer.solana.com/tx/465pGELFYfQhzTeHrKN3JjbBd9KNJnuXFJqQkDQXNe9FdGrgFxJhJE92z3YfKCkMgRGLmf3XgUB2DZeRciXh2yEC?cluster=devnet) |
+| [`BzjkX9…`](https://explorer.solana.com/address/BzjkX9PS5pWpjgBQPBKBSYr57qCV7zP3on4PVyjK2bV1?cluster=devnet) | TA/SOL | 3 h | 0/178 | 98.9% | FAIL | [refunded to team](https://explorer.solana.com/tx/SLp8NwTVBeTbCJDRuyST62f4f4P5YCkdKB4NPUmZ4RaXdPoF2dzVkwkQn31ugHFRwtUYVc74euGd5zrDbHNbfVy?cluster=devnet) |
+| [`5VoDJr…`](https://explorer.solana.com/address/5VoDJrWRoeJg2cLh96kohVbRFrFWy5a8AJA7BCyxqQ1Q?cluster=devnet) | BEAT/SOL | aborted | — | — | INCONCLUSIVE | [refunded to team](https://explorer.solana.com/tx/3VikNFxfnoLVDG893frxwDySdifSiKFyu5ntUZMJj9iqPmjDyt5AuCF8pgk65eCCVSnn51A7mT1cFswg4nsEh3y3?cluster=devnet) |
+
+TOWN held in the five-minute replay but thinned over three hours, so its provider was not paid: depth has to last the
+whole window. The BEAT capture was stopped at the first sample because CoinGecko returned a composition inconsistent with
+the reported reserve; the evaluator refunded instead of attesting a number it did not trust
+([note](data/replay/beat-aborted/note.json), its SHA-256 is the evidence hash on chain).
 
 - **Live app:** https://kongou2002.github.io/proof-of-depth/ (static site; reads devnet and the published evidence)
 - **Source:** https://github.com/kongou2002/proof-of-depth

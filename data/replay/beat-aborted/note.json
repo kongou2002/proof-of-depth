@@ -1,0 +1,7 @@
+{
+  "agreement": "5VoDJrWRoeJg2cLh96kohVbRFrFWy5a8AJA7BCyxqQ1Q",
+  "pool": "FzbwqPLGCn6Pa49hzaQPzsUoKMHVMjvhxdnhAbbaikQy",
+  "outcome": "INCONCLUSIVE",
+  "reason": "CoinGecko pool composition was inconsistent with the reported reserve (base_token_balance 57.271984 BEAT, quote_token_balance 0.000000006 SOL vs reserve_in_usd 161968.72), so the first sample modeled a 10000 bps shortfall. The evaluator stopped the capture at the first sample and refunds the issuer instead of attesting a measurement it does not trust.",
+  "observedAt": "2026-12-12T17:30:09Z"
+}

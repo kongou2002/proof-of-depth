@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { CoinGecko } from "@longtail/cg";
 import { canonicalJson, evidenceHash, type EvidenceReport } from "@longtail/evidence";
 import { evaluate, poolIdentity, type RawSample } from "./index.js";
@@ -16,6 +17,9 @@ const markets = [
   { slug: "ta", baseSymbol: "TA", quoteSymbol: "SOL", poolAddress: "45YzTFoNHrkgvg2UDmCGGALhYcarVXutu3C3Y4bwBkWX" },
   { slug: "town", baseSymbol: "TOWN", quoteSymbol: "SOL", poolAddress: "4QNPHRToed63LdB5WzM1uBcZvPpsTXKj7wJ3ohgmV9Rb" },
 ] as const;
+const uof = { slug: "uof", baseSymbol: "UOF", quoteSymbol: "SOL", poolAddress: "CFbnEbxiy5VB2d9cBz5dGKGAbuS9uP9NwoNvdrYHpYpz" } as const;
+type Market = typeof markets[number] | typeof uof;
+const periodLabels = { demo: "Demo replay", "180m": "Three-hour capture", live: "Latest capture", "15m": "Fifteen-minute capture" };
 
 interface Candle {
   ts: number;
@@ -76,7 +80,7 @@ function metric(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-async function prepare(cg: CoinGecko, market: typeof markets[number], kind: "demo" | "180m" | "live", now: number) {
+async function prepare(cg: CoinGecko, market: Market, kind: keyof typeof periodLabels, now: number) {
   const fixture = `${market.slug}-${kind}`;
   const inputDir = resolve(kind === "live" ? live : replay, fixture);
   const evidence = await readOptional(resolve(inputDir, "evidence.json"));
@@ -109,7 +113,7 @@ async function prepare(cg: CoinGecko, market: typeof markets[number], kind: "dem
     candles,
     entry: {
       fixture,
-      label: `${market.baseSymbol} / ${market.quoteSymbol} · ${{ demo: "Demo replay", "180m": "Three-hour capture", live: "Latest capture" }[kind]}`,
+      label: `${market.baseSymbol} / ${market.quoteSymbol} · ${periodLabels[kind]}`,
       poolAddress: agreement.poolAddress,
       baseSymbol: market.baseSymbol,
       quoteSymbol: market.quoteSymbol,
@@ -131,6 +135,8 @@ async function prepare(cg: CoinGecko, market: typeof markets[number], kind: "dem
 }
 
 async function main() {
+  const { values } = parseArgs({ options: { fixture: { type: "string" } } });
+  if (values.fixture && values.fixture !== "uof-15m") throw new Error("The supported selective publication is --fixture uof-15m");
   try {
     process.loadEnvFile(resolve(root, ".env"));
   } catch (error) {
@@ -140,13 +146,19 @@ async function main() {
   const cg = CoinGecko.fromEnv();
   const now = Date.now();
   const entries = [];
+  const indexPath = resolve(publicData, "index.json");
+  const previous: { fixture: string }[] = values.fixture ? JSON.parse(await readFile(indexPath, "utf8")) : [];
   // Fetch and validate every fixture before replacing any published files.
-  for (const kind of ["demo", "180m", "live"] as const) {
-    for (const market of markets) {
-      const fixture = await prepare(cg, market, kind, now);
-      if (fixture) entries.push(fixture);
+  if (!values.fixture) {
+    for (const kind of ["demo", "180m", "live"] as const) {
+      for (const market of markets) {
+        const fixture = await prepare(cg, market, kind, now);
+        if (fixture) entries.push(fixture);
+      }
     }
   }
+  const shortFixture = await prepare(cg, uof, "15m", now);
+  if (shortFixture) entries.push(shortFixture);
   for (const { fixture, canonical, series, candles } of entries) {
     const dir = resolve(publicData, fixture);
     await mkdir(dir, { recursive: true });
@@ -156,7 +168,10 @@ async function main() {
       writeAtomic(resolve(dir, "ohlcv.json"), JSON.stringify(candles) + "\n"),
     ]);
   }
-  await writeAtomic(resolve(publicData, "index.json"), JSON.stringify(entries.map(({ entry }) => entry), null, 2) + "\n");
+  const updated = entries.map(({ entry }) => entry);
+  const updatedIds = new Set<string>(updated.map(entry => entry.fixture));
+  const index = [...previous.filter(entry => !updatedIds.has(entry.fixture)), ...updated];
+  await writeAtomic(indexPath, JSON.stringify(index, null, 2) + "\n");
   console.log(`Published ${entries.length} fixtures to web/public/data`);
 }
 

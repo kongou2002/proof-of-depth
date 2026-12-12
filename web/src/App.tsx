@@ -228,15 +228,11 @@ function useDomain(fixtures: FixtureIndex[]): [number, number] | undefined {
 // ---- overview ----
 function Overview({ index, agreements, go }: { index: FixtureIndex[]; agreements: pod.AgreementInfo[]; go: (t: string) => void }) {
   const byTerms = new Map(agreements.map((a) => [a.termsHash, a]));
-  // Feature the three-hour escrows only once both are settled on chain with the published evidence; else the finished replay pair.
-  const settled = index.filter((f) => {
-    const e = byTerms.get(f.termsHash);
-    return f.fixture.endsWith("-180m") && !f.provisional && e && e.state !== pod.STATE.FUNDED && pod.OUTCOME_NAME[e.outcome] === f.outcome && e.evidenceHash === f.evidenceHash;
-  });
-  // ?view=replay pins the five-slot replay pair (used by the demo video and for comparing with the escrow results)
-  const replayOnly = new URLSearchParams(location.search).get("view") === "replay";
-  const isEscrow = settled.length === 2 && !replayOnly;
-  const shown = isEscrow ? settled : index.filter((f) => f.fixture.endsWith("-demo"));
+  // The overview always shows the five-slot replay pair; the escrows' real outcomes are summarised from devnet.
+  const shown = index.filter((f) => f.fixture.endsWith("-demo"));
+  const released = agreements.filter((a) => a.state === pod.STATE.RELEASED).length;
+  const refunded = agreements.filter((a) => a.state === pod.STATE.REFUNDED).length;
+  const measuring = agreements.filter((a) => a.state === pod.STATE.FUNDED).length;
   const domain = useDomain(shown);
   return (
     <>
@@ -268,9 +264,15 @@ function Overview({ index, agreements, go }: { index: FixtureIndex[]; agreements
       </div>
       {shown.length > 0 && (
         <div className="note">
-          {isEscrow ? "Two settled devnet escrows" : "Five-minute replay of live CoinGecko data"}: two SOL pools with similar TVL and 24h volume, each asked to
-          absorb a sale worth about $1,000 when the terms were set. Modeled shortfall stayed under the 500 bps ceiling at sampled times in one pool and not the
-          other. {isEscrow ? "One escrow paid its provider; the other refunded the team." : "The three-hour escrows for the same pools are in Escrows."}
+          Five-minute replay of live CoinGecko data: two SOL pools with similar TVL and 24h volume, each asked to absorb a sale worth about $1,000 when the
+          terms were set. Modeled shortfall stayed under the 500 bps ceiling at sampled times in one pool and not the other.
+          {agreements.length > 0 && (
+            <>
+              {" "}
+              On devnet so far: {released} escrow{released === 1 ? "" : "s"} paid the provider, {refunded} refunded the team
+              {measuring ? `, ${measuring} still open` : ""}. See Escrows.
+            </>
+          )}
         </div>
       )}
       <div className="grid2">

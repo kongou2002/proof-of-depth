@@ -96,6 +96,38 @@ async function main() {
     }
     return;
   }
+  if (cmd === "create") {
+    // create one escrow for a running capture: devnet.ts create <capture-dir> <id> <provider-key-name>
+    const [, dirArg, idArg, provName] = process.argv.slice(2);
+    const issuer = key("demo-issuer");
+    const evaluator = key("evaluator");
+    const provider = key(provName || "provider-extra");
+    await fund(issuer.publicKey, 0.3);
+    const a = evidence(resolve(dirArg)).agreement;
+    const id = BigInt(idArg);
+    const agreement = pod.agreementPda(issuer.publicKey, id);
+    const windowEnd = BigInt(Math.ceil(a.windowEnd / 1000));
+    const sig = await send(
+      [
+        pod.ensureAtaIx(issuer.publicKey, provider.publicKey),
+        pod.createIx({
+          issuer: issuer.publicKey,
+          id,
+          provider: provider.publicKey,
+          evaluator: evaluator.publicKey,
+          pool: new PublicKey(a.poolAddress),
+          termsHash: pod.sha256Json(a),
+          amount: 250_000_000n,
+          windowStart: BigInt(Math.floor(a.windowStart / 1000)),
+          windowEnd,
+          deadline: windowEnd + 2n * 86400n,
+        }),
+      ],
+      issuer,
+    );
+    console.log(`agreement ${agreement.toBase58()} funded, terms ${pod.hex(pod.sha256Json(a))}, tx ${sig}`);
+    return;
+  }
   if (cmd === "settle") {
     const dir = resolve(arg);
     const ev = evidence(dir);
@@ -111,6 +143,19 @@ async function main() {
     const evidenceHash = pod.sha256Json(ev);
     const sig = await send([pod.settleIx(evaluator.publicKey, target.address, target, outcome, evidenceHash)], evaluator);
     console.log(`settled ${target.address.toBase58()} ${ev.summary.outcome} evidence ${pod.hex(evidenceHash)} tx ${sig}`);
+    return;
+  }
+  if (cmd === "settle-note") {
+    // evaluator settles with a note instead of a measurement report: devnet.ts settle-note <agreement> <INCONCLUSIVE|FAIL> <note.json>
+    const [, addr, outcomeName, notePath] = process.argv.slice(2);
+    const evaluator = key("evaluator");
+    const target = (await pod.fetchAgreements(conn)).find((x) => x.address.toBase58() === addr);
+    if (!target || target.state !== pod.STATE.FUNDED) throw new Error("agreement not found or not funded");
+    if (Date.now() / 1000 < target.windowEnd) throw new Error(`window open until ${new Date(target.windowEnd * 1000).toISOString()}`);
+    const outcome = { FAIL: pod.OUTCOME.FAIL, INCONCLUSIVE: pod.OUTCOME.INCONCLUSIVE }[outcomeName as "FAIL"];
+    const h = pod.sha256Json(JSON.parse(readFileSync(resolve(notePath), "utf8")));
+    const sig = await send([pod.settleIx(evaluator.publicKey, target.address, target, outcome, h)], evaluator);
+    console.log(`settled ${addr} ${outcomeName} note ${pod.hex(h)} tx ${sig}`);
     return;
   }
   if (cmd === "list") {

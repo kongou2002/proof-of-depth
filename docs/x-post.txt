@@ -1,0 +1,6 @@
+Token teams pay market makers for "volume". Proof of Depth pays for depth: a Solana escrow pays out only if a ~$1k sale stays under the agreed price impact, checked each minute with @coingecko_api data.
+
+Devnet: 1 paid, 3 refunded.
+
+#LongTail @superteam
+kongou2002.github.io/proof-of-depth
