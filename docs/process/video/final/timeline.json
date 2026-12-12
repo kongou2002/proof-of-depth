@@ -1,0 +1,109 @@
+[
+ {
+  "key": "title",
+  "t": 1.79,
+  "text": "Two pools. One 5% limit.",
+  "hold": 4100
+ },
+ {
+  "key": "d1",
+  "t": 6.76,
+  "text": "Similar volume. Two different results.",
+  "hold": 3204
+ },
+ {
+  "key": "d2",
+  "t": 12.29,
+  "text": "Token teams need a better test of liquidity than volume.",
+  "hold": 4313
+ },
+ {
+  "key": "r1",
+  "t": 17.84,
+  "text": "Both fixed sales started near one thousand dollars.",
+  "hold": 3759
+ },
+ {
+  "key": "r2",
+  "t": 21.61,
+  "text": "TA failed four samples. TOWN passed four.",
+  "hold": 3972
+ },
+ {
+  "key": "r3",
+  "t": 25.58,
+  "text": "Four of five slots counted for each pool.",
+  "hold": 3300
+ },
+ {
+  "key": "s1",
+  "t": 29.49,
+  "text": "CoinGecko supplies each pool's token balances.",
+  "hold": 4633
+ },
+ {
+  "key": "s2",
+  "t": 34.13,
+  "text": "We estimate shortfall with a fixed one-percent output haircut.",
+  "hold": 6383
+ },
+ {
+  "key": "c1",
+  "t": 42.24,
+  "text": "The recount recalculates every sample from the raw tape.",
+  "hold": 4121
+ },
+ {
+  "key": "c2",
+  "t": 46.37,
+  "text": "The recomputed report matches the published SHA-256.",
+  "hold": 5167
+ },
+ {
+  "key": "e1",
+  "t": 54.55,
+  "text": "Three devnet escrows commit to their measurement terms.",
+  "hold": 3759
+ },
+ {
+  "key": "t1",
+  "t": 61.27,
+  "text": "TOWN passed 56.5% of valid samples over three hours.",
+  "hold": 6319
+ },
+ {
+  "key": "t1a",
+  "t": 70.07,
+  "text": "Both three-hour escrows refunded the issuers.",
+  "hold": 3524
+ },
+ {
+  "key": "t1b",
+  "t": 76.54,
+  "text": "UOF passed its fifteen-minute window. Its provider was paid.",
+  "hold": 5039
+ },
+ {
+  "key": "t2",
+  "t": 85.6,
+  "text": "This finalized devnet transaction released the test funds.",
+  "hold": 4377
+ },
+ {
+  "key": "t3",
+  "t": 100.38,
+  "text": "The browser matches both hashes against the UOF escrow.",
+  "hold": 4996
+ },
+ {
+  "key": "y1",
+  "t": 106.12,
+  "text": "Preview the terms and try custom funding on devnet.",
+  "hold": 3844
+ },
+ {
+  "key": "end",
+  "t": 110.55,
+  "text": "Proof of Depth. Pay for depth, not volume."
+ }
+]

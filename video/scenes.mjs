@@ -224,7 +224,7 @@ export const scenes = [
       await a.cap("t1");
       await a.scrollTo(0, 1000);
       await a.moveTo("tr.row:has-text('TOWN') >> td >> nth=4", 800);
-      await a.receipt("TA refunded · TOWN refunded", "TA 0/178 · TOWN 100/177");
+      await a.receipt("Both refunded", "TA 0/178 · TOWN 100/177 under limit");
       await a.cap("t1a");
       await a.click("tr.row:has-text('UOF')");
       await a.scrollToEl(".grid3 > div:last-child .kpis", 70, 1200);
@@ -243,11 +243,13 @@ export const scenes = [
       await a.sleep(900);
       await a.hideCursor(false);
       await a.click("tr.row:has-text('UOF')");
-      await a.scrollToEl("button:has-text('Verify in your browser')", 520);
+      await a.scrollToEl("button:has-text('Verify in your browser')", 300);
       await a.click("button:has-text('Verify in your browser')");
       await a.sleep(700);
       const ok = await a.page.locator(".verify-ok").count();
-      if (ok === 2) await a.receipt("Terms match · evidence matches", "recomputed in your browser");
+      // lift the caption over the chart so the two verify rows next to the button stay visible
+      await a.page.evaluate(() => { const c = document.getElementById("ov-cap"); if (c) c.style.bottom = "560px"; });
+      if (ok === 2) await a.receipt("Both hashes match", "terms + evidence · recomputed in browser");
       else console.warn("verify did not show two matches:", ok);
       await a.cap("t3");
     },
