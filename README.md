@@ -32,6 +32,12 @@ separate them.
 | [`BsSPoa…`](https://explorer.solana.com/address/BsSPoaX5mAoxg9L9NZbcVAVC4dJX1Uj2EX6YjVssaysv?cluster=devnet) | TOWN/SOL | 3 h | 100/177 (56.5%, needs 80%) | 98.3% | FAIL | [refunded to team](https://explorer.solana.com/tx/465pGELFYfQhzTeHrKN3JjbBd9KNJnuXFJqQkDQXNe9FdGrgFxJhJE92z3YfKCkMgRGLmf3XgUB2DZeRciXh2yEC?cluster=devnet) |
 | [`BzjkX9…`](https://explorer.solana.com/address/BzjkX9PS5pWpjgBQPBKBSYr57qCV7zP3on4PVyjK2bV1?cluster=devnet) | TA/SOL | 3 h | 0/178 | 98.9% | FAIL | [refunded to team](https://explorer.solana.com/tx/SLp8NwTVBeTbCJDRuyST62f4f4P5YCkdKB4NPUmZ4RaXdPoF2dzVkwkQn31ugHFRwtUYVc74euGd5zrDbHNbfVy?cluster=devnet) |
 | [`5VoDJr…`](https://explorer.solana.com/address/5VoDJrWRoeJg2cLh96kohVbRFrFWy5a8AJA7BCyxqQ1Q?cluster=devnet) | BEAT/SOL | aborted | — | — | INCONCLUSIVE | [refunded to team](https://explorer.solana.com/tx/3VikNFxfnoLVDG893frxwDySdifSiKFyu5ntUZMJj9iqPmjDyt5AuCF8pgk65eCCVSnn51A7mT1cFswg4nsEh3y3?cluster=devnet) |
+| [`G3byse…`](https://explorer.solana.com/address/G3bysecHVTosSgEccy1xvHq3nTVibbYvefpn3RPDTcrt?cluster=devnet) | UOF/SOL | 8 min (v0.2.0 regression) | 8/8 (119 bps) | 100% | **PASS** | [paid to provider](https://explorer.solana.com/tx/5qZqGfdb51bt6cwatbUgQP4CXqoWMZ8X6zGjUgQdVvuCjHrzLdfnFkg8wRtVQhNUkbQsTVNjnrqQ2yfiREPUbAWy?cluster=devnet) |
+
+The last row was run on 2026-12-13 after upgrading the devnet program to the v0.2.0 devnet build (the cluster
+feature-flagged build used for mainnet prep): a fresh 8-minute UOF/SOL capture
+([data/replay/uof-v020-8m](data/replay/uof-v020-8m)), escrow funded with `scripts/pod.ts create`, settled PASS with
+`scripts/pod.ts settle`. The four rows above were created on v0.1.0 and still read unchanged.
 
 TOWN held in the five-minute replay but thinned over three hours, so its provider was not paid: depth has to last the
 whole window. The BEAT capture was stopped at the first sample because CoinGecko returned a composition inconsistent with
@@ -42,6 +48,7 @@ the reported reserve; the evaluator refunded instead of attesting a number it di
 - **Source:** https://github.com/kongou2002/proof-of-depth
 - **Program (devnet):** [`4h1gg4BpPJezc71fKt9uh8xXFrLzYVbsBZTGudzxSwCr`](https://explorer.solana.com/address/4h1gg4BpPJezc71fKt9uh8xXFrLzYVbsBZTGudzxSwCr?cluster=devnet)
 - **Test USDC mint (program faucet):** [`EFro9X1hsDcxiGkefaUKZraSDdSXwQP77Yn42aTSrTgS`](https://explorer.solana.com/address/EFro9X1hsDcxiGkefaUKZraSDdSXwQP77Yn42aTSrTgS?cluster=devnet)
+- **Program (mainnet):** prepared, **not deployed yet**: see [Mainnet](#mainnet)
 - **Track:** Trading & Financial Markets
 
 ![Overview](docs/screenshots/overview.jpg)
@@ -101,10 +108,12 @@ A native Solana program written with [pinocchio](https://github.com/anza-xyz/pin
   and the **evidence hash**, then pays the provider on PASS or refunds the issuer on FAIL/INCONCLUSIVE, and closes the
   vault.
 - `expire`: anyone can refund the issuer after the deadline if nobody settled.
-- `faucet`: a program-owned test-USDC mint so judges can try the flow with only devnet SOL.
+- `faucet`: a program-owned test-USDC mint so judges can try the flow with only devnet SOL (devnet build only).
 
-The program is tested with [LiteSVM](https://github.com/LiteSVM/litesvm) (`cargo test`): pass pays once, fail and
-inconclusive refund, unsettled agreements expire, bad terms and duplicate ids are refused, and the faucet mints.
+The program is tested with [LiteSVM](https://github.com/LiteSVM/litesvm) (`make test`, 14 tests over both builds):
+pass pays once, fail and inconclusive refund, unsettled agreements expire, unsafe terms and duplicate ids are refused,
+settlement needs an evidence hash and the right accounts, the faucet mints on devnet, and in the mainnet build the
+faucet does not exist and only USDC can be escrowed.
 
 ## Repository
 
@@ -113,7 +122,9 @@ programs/proof-of-depth   Solana escrow program (Rust, pinocchio) + LiteSVM test
 packages/cg               CoinGecko client (Pro → Demo → keyless fallback, rate limit, cache, 429 backoff)
 packages/measure          Sampler, CPMM impact math, deterministic evaluator, capture + publish CLIs, tests
 packages/evidence         Evidence report v1 types, JSON Schema, canonical JSON + SHA-256
-web                       React app (Vite), devnet client (src/lib/pod.ts), operator scripts (scripts/devnet.ts)
+web                       React app (Vite), cluster config (src/lib/clusters.ts), client (src/lib/pod.ts),
+                          operator CLI (scripts/pod.ts; scripts/devnet.ts is its devnet form)
+Makefile                  build/test both program builds, mainnet plan/deploy/verify targets
 data/replay               Raw CoinGecko captures and derived evidence for the demo pools
 .github/workflows         15-minute measurement refresh and GitHub Pages deploy
 ```
@@ -135,17 +146,42 @@ pnpm --filter @longtail/measure run publish   # writes web/public/data
 cd web && npm ci && npm run dev
 
 # program
-cd programs/proof-of-depth && cargo test
-cargo build-sbf --tools-version v1.57 --arch v3
+make test        # builds target/deploy (devnet) and target/deploy-mainnet (--features mainnet), runs LiteSVM
 
 # devnet operator (keys in .keys/, gitignored)
-cd web && npx tsx scripts/devnet.ts list
+cd web && npx tsx scripts/devnet.ts list          # = scripts/pod.ts list --cluster devnet
 npx tsx scripts/devnet.ts settle ../data/replay/town-180m
 ```
 
+## Mainnet
+
+**Not deployed on mainnet yet.** The mainnet release is built, tested and reviewed, but it goes live only when the
+owner funds the deployer and signs the deploy. No agent has sent a mainnet transaction.
+
+- **Mainnet build:** `make build-mainnet` (`cargo build-sbf --features mainnet`). The test-USDC faucet is compiled
+  out, and the escrow mint is pinned to Circle USDC `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`. Same account
+  layout and instructions otherwise.
+- **Review:** [docs/mainnet-review.md](docs/mainnet-review.md) covers signers, owners, PDAs, settlement authority,
+  replay, closing, rent, and six fixes made for v0.2.0 (faucet removal, USDC pin, a 366-day deadline cap against
+  millisecond timestamps, a 1 h minimum settle period, non-zero parties, a required evidence hash). It also has the
+  upgrade-authority plan (deploy key, then a Squads multisig or hardware wallet).
+- **Runbook:** [docs/mainnet-runbook.md](docs/mainnet-runbook.md) lists every command, its cost, and what you sign.
+  `make mainnet-deploy-plan` is read-only: on 2026-12-13 it reported a 25,232-byte binary, 0.0660 SOL net program
+  rent and fees, and **0.1514 SOL to fund the deployer** `3wuZXFxHoqKXctH5Q34onXK5UMidRcn3EjuPohzfXkSU` (the buffer
+  rent comes back). Program id once deployed: `8LSKFqAdb4V54pZiqUTD8a79NP2FZ81GmYJWwNS3pons`. Mainnet evaluator:
+  `JDSWR9TESCNy3a4Sj2qWaXin6xKg6pzrF2B1YznrfwK2` (fund ~0.02 SOL).
+- **CLI:** `npx tsx scripts/pod.ts <cmd> --cluster mainnet-beta`. RPC comes from `MAINNET_RPC_URL` and is checked
+  by genesis hash. Any mainnet command that would send prints the plan and a simulation, and sends only with `--yes`.
+- **App:** the topbar switch shows **DEVNET** (default, judged results) and **MAINNET · not deployed**. Explorer
+  links follow the cluster. Mainnet reads the program id from `web/src/lib/clusters.ts`, and real-USDC funding stays
+  disabled until `MAINNET.deployed` is set after `make mainnet-verify`.
+- **Devnet regression:** the devnet program was upgraded to the v0.2.0 devnet build (same layout, so the four earlier
+  escrows read unchanged), and a fresh PASS-path escrow ran end to end on it (see the results table).
+
 ## Limits and honesty
 
-- Devnet only; the fee is test USDC with no value. Market data is live mainnet data from CoinGecko.
+- Live on devnet only; the fee there is test USDC with no value. Mainnet is prepared (see above) but not deployed.
+  Market data is live mainnet data from CoinGecko.
 - MVP supports constant-product pools (PumpSwap). Concentrated-liquidity venues need a tick-aware model.
 - The evaluator is a named key and it chooses the on-chain outcome. The program limits what it can do: only it can
   settle, only after the window and before the deadline, only once, and only to the provider's or issuer's token

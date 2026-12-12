@@ -1,35 +1,24 @@
-// Client for the proof-of-depth escrow program (devnet). Shared by the web app and the Node scripts.
+// Client for the proof-of-depth escrow program on devnet or mainnet. Shared by the web app and the Node scripts.
+// Build a client per cluster with `new Pod(CLUSTERS[name])`.
 import { PublicKey, SystemProgram, TransactionInstruction, Connection } from "@solana/web3.js";
 import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction } from "@solana/spl-token";
 import { sha256 } from "@noble/hashes/sha256";
+import { CLUSTERS, type ClusterConfig } from "./clusters";
 
-export const PROGRAM_ID = new PublicKey("4h1gg4BpPJezc71fKt9uh8xXFrLzYVbsBZTGudzxSwCr");
-export const DEVNET_RPC = "https://api.devnet.solana.com";
+export { CLUSTERS, type ClusterConfig, type ClusterName } from "./clusters";
+export const DEVNET_RPC = CLUSTERS.devnet.publicRpc;
 
 const IX = { create: 0, settle: 1, expire: 2, version: 3, initFaucet: 4, faucet: 5 } as const;
 export const OUTCOME = { NONE: 0, PASS: 1, FAIL: 2, INCONCLUSIVE: 3, EXPIRED: 4 } as const;
 export const STATE = { FUNDED: 1, RELEASED: 2, REFUNDED: 3 } as const;
 export const OUTCOME_NAME: Record<number, string> = { 0: "PENDING", 1: "PASS", 2: "FAIL", 3: "INCONCLUSIVE", 4: "EXPIRED" };
 export const STATE_NAME: Record<number, string> = { 1: "FUNDED", 2: "RELEASED", 3: "REFUNDED" };
-export const TEST_USDC_DECIMALS = 6;
+export const USDC_DECIMALS = 6;
+/** Program-side limits (programs/proof-of-depth/src/lib.rs). */
+export const MIN_SETTLE_PERIOD_SECS = 3_600;
+export const MAX_DEADLINE_AHEAD_SECS = 366 * 86_400;
 
 const enc = new TextEncoder();
-
-export function testMint(): PublicKey {
-  return PublicKey.findProgramAddressSync([enc.encode("test-usdc")], PROGRAM_ID)[0];
-}
-export function mintAuthority(): PublicKey {
-  return PublicKey.findProgramAddressSync([enc.encode("mint-authority")], PROGRAM_ID)[0];
-}
-export function agreementPda(issuer: PublicKey, id: bigint): PublicKey {
-  return PublicKey.findProgramAddressSync([enc.encode("agreement"), issuer.toBytes(), u64(id)], PROGRAM_ID)[0];
-}
-export function vaultPda(agreement: PublicKey): PublicKey {
-  return PublicKey.findProgramAddressSync([enc.encode("vault"), agreement.toBytes()], PROGRAM_ID)[0];
-}
-export function ata(owner: PublicKey, mint = testMint()): PublicKey {
-  return getAssociatedTokenAddressSync(mint, owner, true);
-}
 
 function u64(v: bigint): Uint8Array {
   const b = new Uint8Array(8);
@@ -81,103 +70,158 @@ export interface CreateArgs {
   deadline: bigint;
 }
 
-export function createIx(a: CreateArgs): TransactionInstruction {
-  const agreement = agreementPda(a.issuer, a.id);
-  const data = concat(
-    new Uint8Array([IX.create]),
-    u64(a.id),
-    a.provider.toBytes(),
-    a.evaluator.toBytes(),
-    a.pool.toBytes(),
-    a.termsHash,
-    u64(a.amount),
-    i64(a.windowStart),
-    i64(a.windowEnd),
-    i64(a.deadline),
-  );
-  return new TransactionInstruction({
-    programId: PROGRAM_ID,
-    data,
-    keys: [
-      { pubkey: a.issuer, isSigner: true, isWritable: true },
-      { pubkey: agreement, isSigner: false, isWritable: true },
-      { pubkey: vaultPda(agreement), isSigner: false, isWritable: true },
-      { pubkey: ata(a.issuer), isSigner: false, isWritable: true },
-      { pubkey: testMint(), isSigner: false, isWritable: false },
-      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
-    ],
-  });
-}
+/** Instruction builders and readers bound to one cluster's program id and escrow mint. */
+export class Pod {
+  readonly programId: PublicKey;
+  readonly mint: PublicKey;
+  constructor(readonly cfg: ClusterConfig) {
+    this.programId = cfg.programId;
+    this.mint = cfg.mint;
+  }
 
-export function settleIx(evaluator: PublicKey, agreement: PublicKey, info: AgreementInfo, outcome: number, evidenceHash: Uint8Array): TransactionInstruction {
-  return new TransactionInstruction({
-    programId: PROGRAM_ID,
-    data: concat(new Uint8Array([IX.settle, outcome]), evidenceHash),
-    keys: [
-      { pubkey: evaluator, isSigner: true, isWritable: false },
-      { pubkey: agreement, isSigner: false, isWritable: true },
-      { pubkey: vaultPda(agreement), isSigner: false, isWritable: true },
-      { pubkey: ata(info.provider, info.mint), isSigner: false, isWritable: true },
-      { pubkey: ata(info.issuer, info.mint), isSigner: false, isWritable: true },
-      { pubkey: info.issuer, isSigner: false, isWritable: true },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
-    ],
-  });
-}
+  /** Devnet only: the program's test-USDC mint PDA. */
+  testMint(): PublicKey {
+    return PublicKey.findProgramAddressSync([enc.encode("test-usdc")], this.programId)[0];
+  }
+  mintAuthority(): PublicKey {
+    return PublicKey.findProgramAddressSync([enc.encode("mint-authority")], this.programId)[0];
+  }
+  agreementPda(issuer: PublicKey, id: bigint): PublicKey {
+    return PublicKey.findProgramAddressSync([enc.encode("agreement"), issuer.toBytes(), u64(id)], this.programId)[0];
+  }
+  vaultPda(agreement: PublicKey): PublicKey {
+    return PublicKey.findProgramAddressSync([enc.encode("vault"), agreement.toBytes()], this.programId)[0];
+  }
+  ata(owner: PublicKey, mint = this.mint): PublicKey {
+    return getAssociatedTokenAddressSync(mint, owner, true);
+  }
 
-export function expireIx(caller: PublicKey, agreement: PublicKey, info: AgreementInfo): TransactionInstruction {
-  return new TransactionInstruction({
-    programId: PROGRAM_ID,
-    data: Buffer.from([IX.expire]),
-    keys: [
-      { pubkey: caller, isSigner: true, isWritable: false },
-      { pubkey: agreement, isSigner: false, isWritable: true },
-      { pubkey: vaultPda(agreement), isSigner: false, isWritable: true },
-      { pubkey: ata(info.issuer, info.mint), isSigner: false, isWritable: true },
-      { pubkey: info.issuer, isSigner: false, isWritable: true },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
-    ],
-  });
-}
-
-export function initFaucetIx(payer: PublicKey): TransactionInstruction {
-  return new TransactionInstruction({
-    programId: PROGRAM_ID,
-    data: Buffer.from([IX.initFaucet]),
-    keys: [
-      { pubkey: payer, isSigner: true, isWritable: true },
-      { pubkey: testMint(), isSigner: false, isWritable: true },
-      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
-      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
-    ],
-  });
-}
-
-/** Creates the caller's test-USDC account if needed and mints 1,000 test USDC into it. */
-export function faucetIxs(user: PublicKey): TransactionInstruction[] {
-  const mint = testMint();
-  const dest = ata(user, mint);
-  return [
-    createAssociatedTokenAccountIdempotentInstruction(user, dest, user, mint),
-    new TransactionInstruction({
-      programId: PROGRAM_ID,
-      data: Buffer.from([IX.faucet]),
+  createIx(a: CreateArgs): TransactionInstruction {
+    const agreement = this.agreementPda(a.issuer, a.id);
+    const data = concat(
+      new Uint8Array([IX.create]),
+      u64(a.id),
+      a.provider.toBytes(),
+      a.evaluator.toBytes(),
+      a.pool.toBytes(),
+      a.termsHash,
+      u64(a.amount),
+      i64(a.windowStart),
+      i64(a.windowEnd),
+      i64(a.deadline),
+    );
+    return new TransactionInstruction({
+      programId: this.programId,
+      data,
       keys: [
-        { pubkey: user, isSigner: true, isWritable: false },
-        { pubkey: mint, isSigner: false, isWritable: true },
-        { pubkey: dest, isSigner: false, isWritable: true },
-        { pubkey: mintAuthority(), isSigner: false, isWritable: false },
+        { pubkey: a.issuer, isSigner: true, isWritable: true },
+        { pubkey: agreement, isSigner: false, isWritable: true },
+        { pubkey: this.vaultPda(agreement), isSigner: false, isWritable: true },
+        { pubkey: this.ata(a.issuer), isSigner: false, isWritable: true },
+        { pubkey: this.mint, isSigner: false, isWritable: false },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
         { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
       ],
-    }),
-  ];
+    });
+  }
+
+  settleIx(evaluator: PublicKey, agreement: PublicKey, info: AgreementInfo, outcome: number, evidenceHash: Uint8Array): TransactionInstruction {
+    return new TransactionInstruction({
+      programId: this.programId,
+      data: concat(new Uint8Array([IX.settle, outcome]), evidenceHash),
+      keys: [
+        { pubkey: evaluator, isSigner: true, isWritable: false },
+        { pubkey: agreement, isSigner: false, isWritable: true },
+        { pubkey: this.vaultPda(agreement), isSigner: false, isWritable: true },
+        { pubkey: this.ata(info.provider, info.mint), isSigner: false, isWritable: true },
+        { pubkey: this.ata(info.issuer, info.mint), isSigner: false, isWritable: true },
+        { pubkey: info.issuer, isSigner: false, isWritable: true },
+        { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      ],
+    });
+  }
+
+  expireIx(caller: PublicKey, agreement: PublicKey, info: AgreementInfo): TransactionInstruction {
+    return new TransactionInstruction({
+      programId: this.programId,
+      data: Buffer.from([IX.expire]),
+      keys: [
+        { pubkey: caller, isSigner: true, isWritable: false },
+        { pubkey: agreement, isSigner: false, isWritable: true },
+        { pubkey: this.vaultPda(agreement), isSigner: false, isWritable: true },
+        { pubkey: this.ata(info.issuer, info.mint), isSigner: false, isWritable: true },
+        { pubkey: info.issuer, isSigner: false, isWritable: true },
+        { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      ],
+    });
+  }
+
+  /** Logs "proof-of-depth vX cluster=…"; simulate it to check which build is deployed. */
+  versionIx(): TransactionInstruction {
+    return new TransactionInstruction({ programId: this.programId, data: Buffer.from([IX.version]), keys: [] });
+  }
+
+  private requireFaucet() {
+    if (!this.cfg.faucet) throw new Error(`the ${this.cfg.name} build has no faucet`);
+  }
+
+  initFaucetIx(payer: PublicKey): TransactionInstruction {
+    this.requireFaucet();
+    return new TransactionInstruction({
+      programId: this.programId,
+      data: Buffer.from([IX.initFaucet]),
+      keys: [
+        { pubkey: payer, isSigner: true, isWritable: true },
+        { pubkey: this.testMint(), isSigner: false, isWritable: true },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+        { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      ],
+    });
+  }
+
+  /** Devnet only: creates the caller's test-USDC account if needed and mints 1,000 test USDC into it. */
+  faucetIxs(user: PublicKey): TransactionInstruction[] {
+    this.requireFaucet();
+    const mint = this.testMint();
+    const dest = this.ata(user, mint);
+    return [
+      createAssociatedTokenAccountIdempotentInstruction(user, dest, user, mint),
+      new TransactionInstruction({
+        programId: this.programId,
+        data: Buffer.from([IX.faucet]),
+        keys: [
+          { pubkey: user, isSigner: true, isWritable: false },
+          { pubkey: mint, isSigner: false, isWritable: true },
+          { pubkey: dest, isSigner: false, isWritable: true },
+          { pubkey: this.mintAuthority(), isSigner: false, isWritable: false },
+          { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+        ],
+      }),
+    ];
+  }
+
+  /** Makes sure a party's escrow-mint account exists (payer pays its rent, ~0.00204 SOL, only if missing). */
+  ensureAtaIx(payer: PublicKey, owner: PublicKey, mint = this.mint): TransactionInstruction {
+    return createAssociatedTokenAccountIdempotentInstruction(payer, this.ata(owner, mint), owner, mint);
+  }
+
+  async fetchAgreements(conn: Connection): Promise<AgreementInfo[]> {
+    const accs = await conn.getProgramAccounts(this.programId, { filters: [{ dataSize: AGREEMENT_LEN }] });
+    return accs
+      .map((a) => {
+        try {
+          return decodeAgreement(a.pubkey, a.account.data);
+        } catch {
+          return null;
+        }
+      })
+      .filter((x): x is AgreementInfo => x !== null)
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
 }
 
-/** Makes sure a party's test-USDC account exists (payer pays rent). */
-export function ensureAtaIx(payer: PublicKey, owner: PublicKey): TransactionInstruction {
-  return createAssociatedTokenAccountIdempotentInstruction(payer, ata(owner), owner, testMint());
-}
+/** The devnet client (the default cluster for the demo). */
+export const devnet = new Pod(CLUSTERS.devnet);
 
 export interface AgreementInfo {
   address: PublicKey;
@@ -224,20 +268,6 @@ export function decodeAgreement(address: PublicKey, d: Uint8Array): AgreementInf
     createdAt: Number(v.getBigInt64(272, true)),
     settledAt: Number(v.getBigInt64(280, true)),
   };
-}
-
-export async function fetchAgreements(conn: Connection): Promise<AgreementInfo[]> {
-  const accs = await conn.getProgramAccounts(PROGRAM_ID, { filters: [{ dataSize: AGREEMENT_LEN }] });
-  return accs
-    .map((a) => {
-      try {
-        return decodeAgreement(a.pubkey, a.account.data);
-      } catch {
-        return null;
-      }
-    })
-    .filter((x): x is AgreementInfo => x !== null)
-    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export function fmtUsdc(v: bigint): string {

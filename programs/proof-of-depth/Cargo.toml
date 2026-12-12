@@ -1,12 +1,17 @@
 [package]
 name = "proof-of-depth"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Liquidity SLA escrow: a token team's payment is released to its liquidity provider only if CoinGecko-measured depth met the agreed terms, otherwise refunded"
 license = "MIT"
 
 [lib]
 crate-type = ["cdylib", "lib"]
+
+[features]
+default = []
+# Mainnet build: no test-USDC faucet, escrow mint pinned to Circle USDC. `make build-mainnet`.
+mainnet = []
 
 [dependencies]
 pinocchio = { version = "0.12.0", features = ["cpi"] }
@@ -30,3 +35,4 @@ solana-message = "4.6.0"
 solana-system-interface = { version = "3", features = ["bincode"] }
 solana-clock = "3"
 sha2 = "0.10"
+solana-account = "4"

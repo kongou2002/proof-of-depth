@@ -4,6 +4,9 @@
 - **Live app:** https://kongou2002.github.io/proof-of-depth/
 - **Repo:** https://github.com/kongou2002/proof-of-depth
 - **Program (devnet):** 4h1gg4BpPJezc71fKt9uh8xXFrLzYVbsBZTGudzxSwCr
+- **Mainnet (after submission, 2026-12-13):** release prepared and reviewed (docs/mainnet-review.md,
+  docs/mainnet-runbook.md), **not deployed**. It goes live only when the owner funds and signs the deploy. Everything
+  submitted above was on devnet.
 
 ## One-liner
 

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Connection, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
+import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import * as pod from "./lib/pod";
+import { CLUSTERS, explorer, type ClusterConfig } from "./lib/clusters";
+import { connFor, podFor, useCluster } from "./lib/cluster-context";
 import { DepthChart, chartDomain, type Point } from "./components/DepthChart";
 
 // ---- published measurement data (web/public/data, written by packages/measure publish) ----
@@ -27,7 +29,6 @@ export interface FixtureIndex {
 }
 
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
-const EXPLORER = (kind: "tx" | "address", v: string) => `https://explorer.solana.com/${kind}/${v}?cluster=devnet`;
 const short = (s: string, n = 4) => (s.length > 2 * n + 1 ? `${s.slice(0, n)}…${s.slice(-n)}` : s);
 const usd = (v: number | null | undefined) =>
   v == null ? "—" : v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(1)}k` : `$${v.toFixed(0)}`;
@@ -69,7 +70,9 @@ function useJson<T>(url: string | null): { data: T | null; text: string | null; 
 }
 
 // ---- fixture detail: evidence, chart, verification ----
-function FixtureDetail({ fx, onchain, domain }: { fx: FixtureIndex; onchain?: pod.AgreementInfo; domain?: [number, number] }) {
+function FixtureDetail({ fx, onchain, domain, cfg = CLUSTERS.devnet }: { fx: FixtureIndex; onchain?: pod.AgreementInfo; domain?: [number, number]; cfg?: ClusterConfig }) {
+  const EXPLORER = (kind: "tx" | "address", v: string) => explorer(cfg, kind, v);
+  const P = podFor(cfg.name);
   const ev = useJson<any>(`./data/${fx.fixture}/evidence.json`);
   const series = useJson<{ points?: Point[] } | Point[]>(`./data/${fx.fixture}/series.json`);
   const points: Point[] = useMemo(() => {
@@ -82,11 +85,10 @@ function FixtureDetail({ fx, onchain, domain }: { fx: FixtureIndex; onchain?: po
   const [verify, setVerify] = useState<{ terms: boolean; evidence: boolean | null; computed: string } | null>(null);
   useEffect(() => setVerify(null), [fx.fixture, onchain?.address.toBase58()]);
   const [settleSig, setSettleSig] = useState<string | null>(null);
-  const { connection } = useConnection();
   useEffect(() => {
     setSettleSig(null);
     if (!onchain || onchain.state === pod.STATE.FUNDED) return;
-    connection.getSignaturesForAddress(onchain.address, { limit: 5 }).then((s) => setSettleSig(s.find((x) => !x.err)?.signature ?? null), () => {});
+    connFor(cfg.name).getSignaturesForAddress(onchain.address, { limit: 5 }).then((s) => setSettleSig(s.find((x) => !x.err)?.signature ?? null), () => {});
   }, [onchain?.address.toBase58(), onchain?.state]);
 
   const runVerify = () => {
@@ -164,14 +166,14 @@ function FixtureDetail({ fx, onchain, domain }: { fx: FixtureIndex; onchain?: po
           <div className="hash">{fx.evidenceHash}</div>
           {onchain && (
             <>
-              <div>Escrow (devnet)</div>
+              <div>Escrow ({cfg.name})</div>
               <div>
                 <a href={EXPLORER("address", onchain.address.toBase58())} target="_blank" rel="noreferrer" className="num">
                   {short(onchain.address.toBase58(), 6)}
                 </a>{" "}
-                · {pod.fmtUsdc(onchain.amount)} test USDC · <b>{pod.STATE_NAME[onchain.state]}</b>
+                · {pod.fmtUsdc(onchain.amount)} {cfg.tokenLabel} · <b>{pod.STATE_NAME[onchain.state]}</b>
                 {onchain.state !== pod.STATE.FUNDED && <> · {pod.OUTCOME_NAME[onchain.outcome]}</>} ·{" "}
-                <a href={EXPLORER("address", pod.vaultPda(onchain.address).toBase58())} target="_blank" rel="noreferrer">
+                <a href={EXPLORER("address", P.vaultPda(onchain.address).toBase58())} target="_blank" rel="noreferrer">
                   vault
                 </a>
                 {settleSig && (
@@ -196,7 +198,7 @@ function FixtureDetail({ fx, onchain, domain }: { fx: FixtureIndex; onchain?: po
           </a>
           {verify && (
             <span>
-              {onchain ? "vs devnet escrow:" : "vs published index:"} terms {verify.terms ? <span className="verify-ok">match ✓</span> : <span className="verify-bad">mismatch ✗</span>} · evidence{" "}
+              {onchain ? `vs ${cfg.name} escrow:` : "vs published index:"} terms {verify.terms ? <span className="verify-ok">match ✓</span> : <span className="verify-bad">mismatch ✗</span>} · evidence{" "}
               {verify.evidence === null ? (
                 <span className="muted">no evidence attested yet (computed {short(verify.computed, 8)})</span>
               ) : verify.evidence ? (
@@ -293,20 +295,37 @@ function Overview({ index, agreements, go }: { index: FixtureIndex[]; agreements
 }
 
 // ---- on-chain agreements ----
+function MainnetNotDeployed() {
+  const { cfg, setCluster } = useCluster();
+  return (
+    <div className="note mainnet">
+      <b>Mainnet is prepared but not deployed yet.</b> The mainnet build (no faucet, Circle USDC only) will live at program{" "}
+      <span className="num">{cfg.programId.toBase58()}</span> once the owner runs the reviewed runbook (docs/mainnet-runbook.md) and signs the deploy. Nothing on
+      this page can move real funds until then. The judged results are on devnet:{" "}
+      <button className="btn" onClick={() => setCluster("devnet")}>
+        Show devnet escrows
+      </button>
+    </div>
+  );
+}
+
 function Agreements({ index, agreements, reload }: { index: FixtureIndex[]; agreements: pod.AgreementInfo[]; reload: () => void }) {
+  const { cfg } = useCluster();
+  const EXPLORER = (kind: "tx" | "address", v: string) => explorer(cfg, kind, v);
   const [sel, setSel] = useState<string | null>(null);
   const byTerms = new Map(index.map((f) => [f.termsHash, f]));
   const chosen = agreements.find((a) => a.address.toBase58() === sel) ?? agreements[0];
   const fx = chosen ? byTerms.get(chosen.termsHash) : undefined;
   const now = Date.now() / 1000;
+  if (!cfg.deployed) return <MainnetNotDeployed />;
   return (
     <div className="grid3">
       <div className="pane">
         <header>
-          <h2>Escrows on devnet</h2>
+          <h2>Escrows on {cfg.name}</h2>
           <span className="muted">program</span>
-          <a className="num" href={EXPLORER("address", pod.PROGRAM_ID.toBase58())} target="_blank" rel="noreferrer">
-            {short(pod.PROGRAM_ID.toBase58(), 6)}
+          <a className="num" href={EXPLORER("address", cfg.programId.toBase58())} target="_blank" rel="noreferrer">
+            {short(cfg.programId.toBase58(), 6)}
           </a>
           <span className="spacer" />
           <button className="btn" onClick={reload}>
@@ -342,7 +361,7 @@ function Agreements({ index, agreements, reload }: { index: FixtureIndex[]; agre
             {agreements.length === 0 && (
               <tr>
                 <td colSpan={5} className="muted">
-                  Loading escrows from devnet…
+                  {cfg.name === "devnet" ? "Loading escrows from devnet…" : "No escrows on mainnet yet."}
                 </td>
               </tr>
             )}
@@ -369,7 +388,9 @@ function Agreements({ index, agreements, reload }: { index: FixtureIndex[]; agre
               <div>Pool</div>
               <span className="num">{short(chosen.pool.toBase58(), 6)}</span>
               <div>Fee</div>
-              <span className="num">{pod.fmtUsdc(chosen.amount)} test USDC</span>
+              <span className="num">
+                {pod.fmtUsdc(chosen.amount)} {cfg.tokenLabel}
+              </span>
               <div>Settle by</div>
               <span className="num">{new Date(chosen.deadline * 1000).toISOString().replace("T", " ").slice(0, 16)} UTC</span>
               <div>Terms hash</div>
@@ -382,7 +403,7 @@ function Agreements({ index, agreements, reload }: { index: FixtureIndex[]; agre
       </div>
       {fx && chosen && (
         <div style={{ gridColumn: "1 / -1" }}>
-          <FixtureDetail fx={fx} onchain={chosen} />
+          <FixtureDetail fx={fx} onchain={chosen} cfg={cfg} />
         </div>
       )}
     </div>
@@ -425,6 +446,10 @@ async function poolMeta(addr: string): Promise<PoolMeta> {
 
 function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreated: () => void }) {
   const { connection } = useConnection();
+  const { cfg, pod: P } = useCluster();
+  const EXPLORER = (kind: "tx" | "address", v: string) => explorer(cfg, kind, v);
+  const mainnet = cfg.name === "mainnet-beta";
+  const [realFunds, setRealFunds] = useState(false);
   const wallet = useWallet();
   const [pool, setPool] = useState(index.find((f) => f.outcome === "PASS")?.poolAddress ?? "");
   const [meta, setMeta] = useState<PoolMeta | null>(null);
@@ -436,7 +461,7 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
   const [provider, setProvider] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [log, setLog] = useState<{ text: string; sig?: string; err?: boolean }[]>([]);
-  const evaluator = useMemo(() => new PublicKey("7qRbWncQgCQKdHnUsr6JeRu3aQU1q3KZu9hFHs4KiKkH"), []);
+  const evaluator = cfg.evaluator;
 
   useEffect(() => {
     setMeta(null);
@@ -451,17 +476,17 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
       const tx = new Transaction().add(...ixs);
       const sig = await wallet.sendTransaction(tx, connection);
       const conf = await connection.confirmTransaction(sig, "confirmed");
-      if (conf.value.err) throw new Error(`Transaction failed on devnet: ${JSON.stringify(conf.value.err)}`);
+      if (conf.value.err) throw new Error(`Transaction failed on ${cfg.name}: ${JSON.stringify(conf.value.err)}`);
       setLog((l) => [...l, { text: label, sig }]);
       return sig;
     },
-    [wallet, connection],
+    [wallet, connection, cfg.name],
   );
 
   const faucet = async () => {
     setBusy("faucet");
     try {
-      await sendTx(pod.faucetIxs(wallet.publicKey!), "Minted 1,000 test USDC to your wallet");
+      await sendTx(P.faucetIxs(wallet.publicKey!), "Minted 1,000 test USDC to your wallet");
     } catch (e: any) {
       setLog((l) => [...l, { text: String(e.message || e), err: true }]);
     }
@@ -470,6 +495,7 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
 
   const create = async () => {
     if (!meta || !wallet.publicKey) return;
+    if (!cfg.deployed || (mainnet && !realFunds)) return;
     const ints = [sellUsd, maxBps, minutes, fee];
     if (!ints.every((v) => Number.isFinite(v) && v > 0) || ![maxBps, minutes, fee].every(Number.isInteger) || maxBps > 10_000) {
       setLog((l) => [...l, { text: "Use positive numbers; ceiling, window and fee must be whole numbers.", err: true }]);
@@ -479,7 +505,7 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
     try {
       const issuer = wallet.publicKey;
       const id = BigInt(Date.now());
-      const agreement = pod.agreementPda(issuer, id);
+      const agreement = P.agreementPda(issuer, id);
       const now = Math.ceil(Date.now() / 60_000) * 60_000 + 60_000; // next whole minute + 1, so signing does not eat the first slot
       const sellBaseUnits = BigInt(Math.round((sellUsd / meta.basePriceUsd) * 10 ** meta.baseDecimals));
       const terms = {
@@ -503,8 +529,8 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
       const memo = new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [], data: Buffer.from(`pod-terms:v1:${pod.canonicalJson(terms)}`) });
       const sig = await sendTx(
         [
-          pod.ensureAtaIx(issuer, providerKey),
-          pod.createIx({
+          P.ensureAtaIx(issuer, providerKey),
+          P.createIx({
             issuer,
             id,
             provider: providerKey,
@@ -517,7 +543,7 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
             deadline: BigInt(Math.ceil(terms.windowEnd / 1000) + 86400),
           }),
         ],
-        `Escrow ${short(agreement.toBase58(), 5)} funded with ${fee} test USDC (sell size ${qty(Number(sellBaseUnits) / 10 ** meta.baseDecimals)} ${meta.baseSymbol})`,
+        `Escrow ${short(agreement.toBase58(), 5)} funded with ${fee} ${cfg.tokenLabel} (sell size ${qty(Number(sellBaseUnits) / 10 ** meta.baseDecimals)} ${meta.baseSymbol})`,
       );
       // full terms in a second transaction (one transaction cannot hold both): anyone can recompute the stored terms hash
       if (sig) await sendTx([memo], "Terms published in a memo; their SHA-256 equals the escrow's terms hash");
@@ -528,6 +554,7 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
     setBusy(null);
   };
 
+  if (!cfg.deployed) return <MainnetNotDeployed />;
   // rough: half of TVL as the input-side reserve, same fee formula as the evaluator; the evaluator uses live token balances
   const impact = meta ? (1 - 0.99 * (meta.reserveUsd / 2 / (meta.reserveUsd / 2 + sellUsd))) * 10_000 : null;
   return (
@@ -535,7 +562,7 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
       <div className="pane">
         <header>
           <h2>New liquidity SLA</h2>
-          <span className="badge net">DEVNET</span>
+          <span className={`badge net ${mainnet ? "main" : ""}`}>{cfg.label}</span>
           <span className="spacer" />
           <WalletMultiButton />
         </header>
@@ -557,7 +584,7 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
             <input type="number" value={minutes} min={10} onChange={(e) => setMinutes(Number(e.target.value))} />
           </label>
           <label className="field">
-            <span className="label">Provider fee (test USDC)</span>
+            <span className="label">Provider fee ({cfg.tokenLabel})</span>
             <input type="number" value={fee} min={1} onChange={(e) => setFee(Number(e.target.value))} />
           </label>
           <label className="field" style={{ gridColumn: "span 2" }}>
@@ -566,13 +593,27 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
           </label>
         </div>
         <div className="body" style={{ borderTop: "1px solid var(--hairline)", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <button className="btn" onClick={faucet} disabled={!wallet.connected || !!busy}>
-            {busy === "faucet" ? "Minting…" : "1 · Get 1,000 test USDC"}
+          {cfg.faucet && (
+            <button className="btn" onClick={faucet} disabled={!wallet.connected || !!busy}>
+              {busy === "faucet" ? "Minting…" : "1 · Get 1,000 test USDC"}
+            </button>
+          )}
+          {mainnet && cfg.deployed && (
+            <label className="muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input type="checkbox" checked={realFunds} onChange={(e) => setRealFunds(e.target.checked)} />
+              I understand this locks {fee} real USDC until the window ends and the evaluator settles.
+            </label>
+          )}
+          <button
+            className="btn primary"
+            onClick={create}
+            disabled={!cfg.deployed || (mainnet && !realFunds) || !wallet.connected || !meta || meta.dex !== "pumpswap" || !!busy}
+          >
+            {busy === "create" ? "Creating…" : cfg.faucet ? "2 · Fund escrow" : `Fund escrow with ${fee} USDC`}
           </button>
-          <button className="btn primary" onClick={create} disabled={!wallet.connected || !meta || meta.dex !== "pumpswap" || !!busy}>
-            {busy === "create" ? "Creating…" : "2 · Fund escrow"}
-          </button>
-          <span className="muted">Needs a little devnet SOL for fees (faucet.solana.com).</span>
+          <span className="muted">
+            {mainnet ? "Mainnet: real SOL for fees and real USDC for the fee." : "Needs a little devnet SOL for fees (faucet.solana.com)."}
+          </span>
         </div>
         {log.length > 0 && (
           <div className="body" style={{ borderTop: "1px solid var(--hairline)" }}>
@@ -626,20 +667,27 @@ function CreateAgreement({ index, onCreated }: { index: FixtureIndex[]; onCreate
 }
 
 export default function App() {
-  const { connection } = useConnection();
+  const { name: cluster, cfg, setCluster } = useCluster();
   const [tab, setTab] = useState(() => (location.hash.replace("#", "") || "overview"));
   const idx = useJson<FixtureIndex[]>("./data/index.json");
-  const [agreements, setAgreements] = useState<pod.AgreementInfo[]>([]);
+  // devnet escrows are always loaded: the overview and the judged results stay visible on either cluster
+  const [devnetAgreements, setDevnetAgreements] = useState<pod.AgreementInfo[]>([]);
+  const [clusterAgreements, setClusterAgreements] = useState<pod.AgreementInfo[]>([]);
   const [rpcErr, setRpcErr] = useState<string | null>(null);
   const load = useCallback(() => {
-    pod.fetchAgreements(connection as Connection).then(
-      (a) => {
-        setAgreements(a);
-        setRpcErr(null);
-      },
-      (e) => setRpcErr(String(e.message || e)),
-    );
-  }, [connection]);
+    const fail = (e: any) => setRpcErr(`${cluster} RPC: ${String(e?.message || e)}`);
+    setRpcErr(null);
+    podFor("devnet")
+      .fetchAgreements(connFor("devnet"))
+      .then((a: pod.AgreementInfo[]) => {
+        setDevnetAgreements(a);
+        if (cluster === "devnet") setClusterAgreements(a);
+      }, fail);
+    if (cluster !== "devnet") {
+      setClusterAgreements([]);
+      if (cfg.deployed) podFor(cluster).fetchAgreements(connFor(cluster)).then(setClusterAgreements, fail);
+    }
+  }, [cluster, cfg.deployed]);
   useEffect(load, [load]);
   useEffect(() => {
     const on = () => setTab(location.hash.replace("#", "") || "overview");
@@ -659,7 +707,18 @@ export default function App() {
           <img className="mark" src="./brand/mark.svg" width={22} height={22} alt="" />
           <b>Proof of Depth</b>
         </div>
-        <span className="badge net">SOLANA DEVNET</span>
+        <span className="cluster-switch" role="group" aria-label="Solana cluster">
+          <button className={cluster === "devnet" ? "on" : ""} onClick={() => setCluster("devnet")} title="Judged demo: test USDC">
+            DEVNET
+          </button>
+          <button
+            className={cluster === "mainnet-beta" ? "on main" : ""}
+            onClick={() => setCluster("mainnet-beta")}
+            title={CLUSTERS["mainnet-beta"].deployed ? "Real USDC" : "Prepared, not deployed yet"}
+          >
+            MAINNET{CLUSTERS["mainnet-beta"].deployed ? "" : " · not deployed"}
+          </button>
+        </span>
         <nav className="tabs">
           {[
             ["overview", "Overview"],
@@ -676,13 +735,16 @@ export default function App() {
       </div>
       <main className="page">
         {idx.error && <div className="note down">Could not load measurement data: {idx.error}</div>}
-        {rpcErr && <div className="note warn">Devnet RPC: {rpcErr}</div>}
-        {tab === "overview" && <Overview index={index} agreements={agreements} go={go} />}
-        {tab === "agreements" && <Agreements index={index} agreements={agreements} reload={load} />}
+        {rpcErr && <div className="note warn">{rpcErr}</div>}
+        {tab === "overview" && <Overview index={index} agreements={devnetAgreements} go={go} />}
+        {tab === "agreements" && <Agreements index={index} agreements={clusterAgreements} reload={load} />}
         {tab === "new" && <CreateAgreement index={index} onCreated={load} />}
       </main>
       <footer className="footer">
-        <span>Liquidity SLAs measured with CoinGecko onchain data, settled by a Solana escrow. Test funds only.</span>
+        <span>
+          Liquidity SLAs measured with CoinGecko onchain data, settled by a Solana escrow.{" "}
+          {cfg.name === "devnet" ? "Devnet: test funds only." : cfg.deployed ? "Mainnet: real USDC." : "Mainnet: not deployed yet."}
+        </span>
         <a href="https://github.com/kongou2002/proof-of-depth" target="_blank" rel="noreferrer">
           Source
         </a>

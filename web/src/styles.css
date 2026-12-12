@@ -106,3 +106,11 @@ td.r, th.r { text-align: right; }
 /* wallet adapter button, restyled to the system */
 .wallet-adapter-button { height: 30px !important; font: 600 12px/1 var(--sans) !important; border-radius: var(--radius-md) !important; background: var(--surface-2) !important; border: 1px solid var(--hairline-strong) !important; padding: 0 12px !important; }
 .wallet-adapter-button:not([disabled]):hover { background: var(--surface-2) !important; border-color: var(--ink-muted) !important; }
+
+/* cluster switch */
+.cluster-switch { display: inline-flex; border: 1px solid var(--hairline-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.cluster-switch button { background: none; border: 0; padding: 1px 8px; font: 600 11px/18px var(--mono); color: var(--ink-muted); cursor: pointer; }
+.cluster-switch button.on { color: var(--select); background: color-mix(in srgb, var(--select) 14%, transparent); }
+.cluster-switch button.on.main { color: var(--down); background: color-mix(in srgb, var(--down) 14%, transparent); }
+.badge.net.main { color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, transparent); }
+.note.mainnet { border-color: color-mix(in srgb, var(--down) 45%, transparent); }

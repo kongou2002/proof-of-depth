@@ -8,6 +8,10 @@
 //!
 //! accounts are plain bytes (see `agreement` for the layout); the vault is an SPL token account owned by the
 //! agreement PDA.
+//!
+//! Cluster builds: the default build is the devnet build (any classic SPL mint, plus the test-USDC faucet). Building
+//! with `--features mainnet` removes the faucet instructions from the binary and pins the escrow mint to Circle's USDC
+//! (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`). There is no admin key: each agreement names its own evaluator.
 
 use pinocchio::{
     cpi::{Seed, Signer},
@@ -16,10 +20,9 @@ use pinocchio::{
     AccountView, Address, ProgramResult,
 };
 use pinocchio_system::instructions::{Allocate, Assign, CreateAccount, Transfer as SolTransfer};
-use pinocchio_token::{
-    instructions::{CloseAccount, InitializeAccount3, InitializeMint2, MintTo, Transfer},
-
-};
+use pinocchio_token::instructions::{CloseAccount, InitializeAccount3, Transfer};
+#[cfg(not(feature = "mainnet"))]
+use pinocchio_token::instructions::{InitializeMint2, MintTo};
 
 pinocchio::entrypoint!(process_instruction);
 
@@ -35,6 +38,21 @@ pub const IX_EXPIRE: u8 = 2;
 pub const IX_VERSION: u8 = 3;
 pub const IX_INIT_FAUCET: u8 = 4;
 pub const IX_FAUCET: u8 = 5;
+
+/// Cluster this binary was built for; logged by the version instruction and checked by the mainnet deploy script.
+#[cfg(feature = "mainnet")]
+pub const CLUSTER: &str = "mainnet-beta";
+#[cfg(not(feature = "mainnet"))]
+pub const CLUSTER: &str = "devnet";
+
+/// Circle's USDC on Solana mainnet. The mainnet build only escrows this mint.
+pub const USDC_MAINNET: Address = Address::from_str_const("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+
+/// Upper bound on how far ahead the settlement deadline may be (guards against millisecond timestamps, which would
+/// lock the fee for ~50,000 years).
+pub const MAX_DEADLINE_AHEAD_SECS: i64 = 366 * 86_400;
+/// The evaluator gets at least this long after the window to settle before anyone can refund the issuer.
+pub const MIN_SETTLE_PERIOD_SECS: i64 = 3_600;
 
 /// Devnet test USDC: the mint is a PDA of this program and anyone can mint a fixed amount per call, so judges can try
 /// the escrow with nothing but a devnet wallet. It has no value.
@@ -69,6 +87,8 @@ pub mod error {
     pub const WRONG_TOKEN_ACCOUNT: u32 = 13;
     pub const WRONG_VAULT: u32 = 14;
     pub const WRONG_PROGRAM: u32 = 15;
+    pub const WRONG_MINT: u32 = 16;
+    pub const EMPTY_EVIDENCE: u32 = 17;
 }
 use error::*;
 
@@ -120,10 +140,15 @@ pub fn process_instruction(program_id: &Address, accounts: &mut [AccountView], d
         IX_CREATE => create(program_id, accounts, rest),
         IX_SETTLE => settle(program_id, accounts, rest),
         IX_EXPIRE => expire(program_id, accounts),
+        #[cfg(not(feature = "mainnet"))]
         IX_INIT_FAUCET => init_faucet(program_id, accounts),
+        #[cfg(not(feature = "mainnet"))]
         IX_FAUCET => faucet(program_id, accounts),
         IX_VERSION => {
-            log(concat!("proof-of-depth v", env!("CARGO_PKG_VERSION")));
+            #[cfg(feature = "mainnet")]
+            log(concat!("proof-of-depth v", env!("CARGO_PKG_VERSION"), " cluster=mainnet-beta"));
+            #[cfg(not(feature = "mainnet"))]
+            log(concat!("proof-of-depth v", env!("CARGO_PKG_VERSION"), " cluster=devnet"));
             Ok(())
         }
         _ => Err(ProgramError::InvalidInstructionData),
@@ -208,12 +233,25 @@ fn create(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Pr
     if token_program.address() != &TOKEN_PROGRAM || !mint.owned_by(&TOKEN_PROGRAM) {
         return Err(fail(WRONG_PROGRAM));
     }
+    #[cfg(feature = "mainnet")]
+    if mint.address() != &USDC_MAINNET {
+        return Err(fail(WRONG_MINT));
+    }
 
     let id = rd_u64(data, 0);
     let amount = rd_u64(data, 136);
     let (window_start, window_end, deadline) = (rd_i64(data, 144), rd_i64(data, 152), rd_i64(data, 160));
     let now = Clock::get()?.unix_timestamp;
-    if amount == 0 || window_end <= window_start || deadline <= window_end || window_end <= now {
+    if amount == 0
+        || window_end <= window_start
+        || window_end <= now
+        || deadline.saturating_sub(window_end) < MIN_SETTLE_PERIOD_SECS
+        || deadline.saturating_sub(now) > MAX_DEADLINE_AHEAD_SECS
+    {
+        return Err(fail(BAD_TERMS));
+    }
+    // a zero provider could never receive a PASS payout; a zero evaluator could never settle
+    if data[8..40] == [0u8; 32] || data[40..72] == [0u8; 32] {
         return Err(fail(BAD_TERMS));
     }
 
@@ -350,6 +388,10 @@ fn settle(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Pr
     }
     let outcome = data[0];
     let evidence_hash: [u8; 32] = data[1..33].try_into().unwrap();
+    // a settlement must commit to some evidence; the all-zero hash is reserved for `expire`
+    if evidence_hash == [0u8; 32] {
+        return Err(fail(EMPTY_EVIDENCE));
+    }
     let mint = rd32(&a, agreement::MINT);
     let (dest, state) = match outcome {
         OUTCOME_PASS => {
@@ -394,7 +436,8 @@ fn expire(program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
     Ok(())
 }
 
-/// accounts: payer (s,w), test mint PDA (w), system_program, token_program
+/// Devnet only. accounts: payer (s,w), test mint PDA (w), system_program, token_program
+#[cfg(not(feature = "mainnet"))]
 fn init_faucet(program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
     let payer = account(accounts, 0)?;
     let mint = account(accounts, 1)?;
@@ -414,7 +457,9 @@ fn init_faucet(program_id: &Address, accounts: &mut [AccountView]) -> ProgramRes
     InitializeMint2::new(mint, TEST_MINT_DECIMALS, &authority, None).invoke()
 }
 
-/// accounts: caller (s), test mint PDA (w), destination token account (w), mint authority PDA, token_program
+/// Devnet only. accounts: caller (s), test mint PDA (w), destination token account (w), mint authority PDA,
+/// token_program
+#[cfg(not(feature = "mainnet"))]
 fn faucet(program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
     let caller = account(accounts, 0)?;
     let mint = account(accounts, 1)?;

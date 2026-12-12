@@ -1,197 +1,10 @@
-//! LiteSVM tests for the proof-of-depth escrow: PASS releases to the provider, FAIL refunds the issuer, settlement is
-//! one-shot, only the named evaluator can settle and only after the window, expiry refunds after the deadline, and
-//! token accounts are checked.
+//! LiteSVM tests for the devnet build of the proof-of-depth escrow: PASS releases to the provider, FAIL refunds the
+//! issuer, settlement is one-shot, only the named evaluator can settle and only after the window, expiry refunds after
+//! the deadline, token accounts are checked, and the faucet mints.
 
-use litesvm::LiteSVM;
-use proof_of_depth as pod;
-use sha2::{Digest, Sha256};
-use solana_clock::Clock;
-use solana_instruction::{AccountMeta, Instruction};
-use solana_keypair::Keypair;
-use solana_message::Message;
-use solana_signer::Signer;
-use solana_transaction::Transaction;
-
-type Addr = solana_address::Address;
-
-macro_rules! tx {
-    ($e:ident, $ix:expr, $payer:expr) => {{
-        let ix = $ix;
-        send(&mut $e.svm, &[ix], $payer, &[])
-    }};
-}
-
-const TOKEN: Addr = Addr::from_str_const("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
-const SYSTEM: Addr = Addr::from_str_const("11111111111111111111111111111111");
-
-struct Env {
-    svm: LiteSVM,
-    program: Addr,
-    mint: Keypair,
-    issuer: Keypair,
-    provider: Keypair,
-    evaluator: Keypair,
-    issuer_ta: Keypair,
-    provider_ta: Keypair,
-}
-
-fn send(svm: &mut LiteSVM, ixs: &[Instruction], payer: &Keypair, signers: &[&Keypair]) -> Result<(), String> {
-    let mut all: Vec<&Keypair> = vec![payer];
-    all.extend_from_slice(signers);
-    let msg = Message::new(ixs, Some(&payer.pubkey()));
-    let tx = Transaction::new(&all, msg, svm.latest_blockhash());
-    svm.send_transaction(tx).map(|_| ()).map_err(|e| format!("{:?} {:?}", e.err, e.meta.logs))
-}
-
-fn create_account_ix(svm: &LiteSVM, payer: &Addr, new: &Addr, space: usize, owner: &Addr) -> Instruction {
-    let lamports = svm.minimum_balance_for_rent_exemption(space);
-    solana_system_interface::instruction::create_account(payer, new, lamports, space as u64, owner)
-}
-
-fn token_account(svm: &mut LiteSVM, payer: &Keypair, ta: &Keypair, mint: &Addr, owner: &Addr) {
-    let mut data = vec![18u8];
-    data.extend_from_slice(owner.as_ref());
-    let init = Instruction::new_with_bytes(TOKEN, &data, vec![AccountMeta::new(ta.pubkey(), false), AccountMeta::new_readonly(*mint, false)]);
-    let ixs = [create_account_ix(svm, &payer.pubkey(), &ta.pubkey(), 165, &TOKEN), init];
-    send(svm, &ixs, payer, &[ta]).unwrap();
-}
-
-fn balance(svm: &LiteSVM, ta: &Addr) -> u64 {
-    let a = svm.get_account(ta).unwrap();
-    u64::from_le_bytes(a.data[64..72].try_into().unwrap())
-}
-
-fn now(svm: &LiteSVM) -> i64 {
-    svm.get_sysvar::<Clock>().unix_timestamp
-}
-
-fn warp_to(svm: &mut LiteSVM, ts: i64) {
-    let mut c = svm.get_sysvar::<Clock>();
-    c.unix_timestamp = ts;
-    svm.set_sysvar(&c);
-    svm.expire_blockhash();
-}
-
-fn setup() -> Env {
-    let mut svm = LiteSVM::new();
-    let program = Addr::new_unique();
-    svm.add_program_from_file(program, concat!(env!("CARGO_MANIFEST_DIR"), "/target/deploy/proof_of_depth.so")).unwrap();
-    let (mint, issuer, provider, evaluator) = (Keypair::new(), Keypair::new(), Keypair::new(), Keypair::new());
-    for k in [&issuer, &provider, &evaluator] {
-        svm.airdrop(&k.pubkey(), 10_000_000_000).unwrap();
-    }
-    // test USDC: 6 decimals, issuer is the mint authority
-    let mut data = vec![20u8, 6];
-    data.extend_from_slice(issuer.pubkey().as_ref());
-    data.push(0);
-    let init_mint = Instruction::new_with_bytes(TOKEN, &data, vec![AccountMeta::new(mint.pubkey(), false)]);
-    let ixs = [create_account_ix(&svm, &issuer.pubkey(), &mint.pubkey(), 82, &TOKEN), init_mint];
-    send(&mut svm, &ixs, &issuer, &[&mint]).unwrap();
-    let (issuer_ta, provider_ta) = (Keypair::new(), Keypair::new());
-    token_account(&mut svm, &issuer, &issuer_ta, &mint.pubkey(), &issuer.pubkey());
-    token_account(&mut svm, &provider, &provider_ta, &mint.pubkey(), &provider.pubkey());
-    let mut d = vec![7u8];
-    d.extend_from_slice(&1_000_000_000u64.to_le_bytes());
-    let mint_to = Instruction::new_with_bytes(
-        TOKEN,
-        &d,
-        vec![AccountMeta::new(mint.pubkey(), false), AccountMeta::new(issuer_ta.pubkey(), false), AccountMeta::new_readonly(issuer.pubkey(), true)],
-    );
-    send(&mut svm, &[mint_to], &issuer, &[]).unwrap();
-    Env { svm, program, mint, issuer, provider, evaluator, issuer_ta, provider_ta }
-}
-
-fn pdas(e: &Env, id: u64) -> (Addr, Addr) {
-    let (agreement, _) = Addr::find_program_address(&[pod::SEED_AGREEMENT, e.issuer.pubkey().as_ref(), &id.to_le_bytes()], &e.program);
-    let (vault, _) = Addr::find_program_address(&[pod::SEED_VAULT, agreement.as_ref()], &e.program);
-    (agreement, vault)
-}
-
-struct Terms {
-    id: u64,
-    amount: u64,
-    start: i64,
-    end: i64,
-    deadline: i64,
-}
-
-fn create_ix(e: &Env, t: &Terms) -> Instruction {
-    let (agreement, vault) = pdas(e, t.id);
-    let terms_hash: [u8; 32] = Sha256::digest(b"{\"pool\":\"demo\",\"sellSize\":1000,\"maxShortfallBps\":150}").into();
-    let pool = Addr::new_unique();
-    let mut data = vec![pod::IX_CREATE];
-    data.extend_from_slice(&t.id.to_le_bytes());
-    data.extend_from_slice(e.provider.pubkey().as_ref());
-    data.extend_from_slice(e.evaluator.pubkey().as_ref());
-    data.extend_from_slice(pool.as_ref());
-    data.extend_from_slice(&terms_hash);
-    data.extend_from_slice(&t.amount.to_le_bytes());
-    data.extend_from_slice(&t.start.to_le_bytes());
-    data.extend_from_slice(&t.end.to_le_bytes());
-    data.extend_from_slice(&t.deadline.to_le_bytes());
-    Instruction::new_with_bytes(
-        e.program,
-        &data,
-        vec![
-            AccountMeta::new(e.issuer.pubkey(), true),
-            AccountMeta::new(agreement, false),
-            AccountMeta::new(vault, false),
-            AccountMeta::new(e.issuer_ta.pubkey(), false),
-            AccountMeta::new_readonly(e.mint.pubkey(), false),
-            AccountMeta::new_readonly(SYSTEM, false),
-            AccountMeta::new_readonly(TOKEN, false),
-        ],
-    )
-}
-
-fn settle_ix(e: &Env, id: u64, signer: &Addr, outcome: u8, provider_ta: &Addr) -> Instruction {
-    let (agreement, vault) = pdas(e, id);
-    let mut data = vec![pod::IX_SETTLE, outcome];
-    data.extend_from_slice(&[0xEE; 32]);
-    Instruction::new_with_bytes(
-        e.program,
-        &data,
-        vec![
-            AccountMeta::new_readonly(*signer, true),
-            AccountMeta::new(agreement, false),
-            AccountMeta::new(vault, false),
-            AccountMeta::new(*provider_ta, false),
-            AccountMeta::new(e.issuer_ta.pubkey(), false),
-            AccountMeta::new(e.issuer.pubkey(), false),
-            AccountMeta::new_readonly(TOKEN, false),
-        ],
-    )
-}
-
-fn expire_ix(e: &Env, id: u64, caller: &Addr) -> Instruction {
-    let (agreement, vault) = pdas(e, id);
-    Instruction::new_with_bytes(
-        e.program,
-        &[pod::IX_EXPIRE],
-        vec![
-            AccountMeta::new_readonly(*caller, true),
-            AccountMeta::new(agreement, false),
-            AccountMeta::new(vault, false),
-            AccountMeta::new(e.issuer_ta.pubkey(), false),
-            AccountMeta::new(e.issuer.pubkey(), false),
-            AccountMeta::new_readonly(TOKEN, false),
-        ],
-    )
-}
-
-fn terms(e: &Env, id: u64) -> Terms {
-    let t0 = now(&e.svm);
-    Terms { id, amount: 250_000_000, start: t0, end: t0 + 3600, deadline: t0 + 7200 }
-}
-
-fn agreement_byte(e: &Env, id: u64, off: usize) -> u8 {
-    e.svm.get_account(&pdas(e, id).0).unwrap().data[off]
-}
-
-fn expect_err(r: Result<(), String>, code: u32) {
-    let err = r.expect_err("expected failure");
-    assert!(err.contains(&format!("Custom({code})")), "expected Custom({code}), got {err}");
-}
+#[macro_use]
+mod common;
+use common::*;
 
 #[test]
 fn pass_releases_payment_to_provider_once() {
@@ -304,4 +117,120 @@ fn faucet_mints_test_usdc_to_anyone() {
     );
     send(&mut e.svm, &[drip], &user, &[]).unwrap();
     assert_eq!(balance(&e.svm, &ta.pubkey()), pod::FAUCET_AMOUNT);
+}
+
+#[test]
+fn version_reports_the_devnet_build() {
+    let mut e = setup();
+    let payer = e.issuer.insecure_clone();
+    let ix = version_ix(&e);
+    let l = logs(&mut e.svm, ix, &payer).unwrap();
+    assert!(l.iter().any(|x| x.contains("cluster=devnet")), "{l:?}");
+}
+
+#[test]
+fn unsafe_terms_are_refused() {
+    let mut e = setup();
+    let issuer = e.issuer.insecure_clone();
+    let zero = Addr::default();
+    // zero provider: a PASS could never be paid
+    let t = terms(&e, 10);
+    expect_err(tx!(e, create_ix_parties(&e, &t, &zero, &e.evaluator.pubkey()), &issuer), pod::error::BAD_TERMS);
+    // zero evaluator: nobody could ever settle
+    expect_err(tx!(e, create_ix_parties(&e, &t, &e.provider.pubkey(), &zero), &issuer), pod::error::BAD_TERMS);
+    // settlement period shorter than an hour: the provider could be refunded out of a PASS by a tight deadline
+    let mut t = terms(&e, 11);
+    t.deadline = t.end + pod::MIN_SETTLE_PERIOD_SECS - 1;
+    expect_err(tx!(e, create_ix(&e, &t), &issuer), pod::error::BAD_TERMS);
+    // millisecond timestamps would lock the fee for millennia
+    let t0 = now(&e.svm) * 1000;
+    let t = Terms { id: 12, amount: 1, start: t0, end: t0 + 3_600_000, deadline: t0 + 7_200_000 };
+    expect_err(tx!(e, create_ix(&e, &t), &issuer), pod::error::BAD_TERMS);
+    // amount 0 and a window that already ended
+    let mut t = terms(&e, 13);
+    t.amount = 0;
+    expect_err(tx!(e, create_ix(&e, &t), &issuer), pod::error::BAD_TERMS);
+    let t0 = now(&e.svm);
+    let t = Terms { id: 14, amount: 1, start: t0 - 7200, end: t0 - 3600, deadline: t0 + 3600 };
+    expect_err(tx!(e, create_ix(&e, &t), &issuer), pod::error::BAD_TERMS);
+    // the boundaries themselves are accepted
+    let mut t = terms(&e, 15);
+    t.deadline = t.end + pod::MIN_SETTLE_PERIOD_SECS;
+    tx!(e, create_ix(&e, &t), &issuer).unwrap();
+}
+
+#[test]
+fn settlement_needs_evidence_and_the_right_accounts() {
+    let mut e = setup();
+    let issuer = e.issuer.insecure_clone();
+    let t = terms(&e, 20);
+    tx!(e, create_ix(&e, &t), &issuer).unwrap();
+    warp_to(&mut e.svm, t.end + 1);
+    let ev = e.evaluator.insecure_clone();
+    let provider_ta = e.provider_ta.pubkey();
+
+    // the all-zero evidence hash is reserved for expiry
+    expect_err(tx!(e, settle_ix_hash(&e, 20, &ev.pubkey(), pod::OUTCOME_PASS, &provider_ta, [0; 32]), &ev), pod::error::EMPTY_EVIDENCE);
+    // unknown outcome codes
+    for bad in [0u8, pod::OUTCOME_EXPIRED, 9] {
+        expect_err(tx!(e, settle_ix(&e, 20, &ev.pubkey(), bad, &provider_ta), &ev), pod::error::BAD_OUTCOME);
+    }
+    // a provider-owned account of another mint
+    let other_mint = Keypair::new();
+    let mut d = vec![20u8, 6];
+    d.extend_from_slice(issuer.pubkey().as_ref());
+    d.push(0);
+    let init = Instruction::new_with_bytes(TOKEN, &d, vec![AccountMeta::new(other_mint.pubkey(), false)]);
+    let ixs = [create_account_ix(&e.svm, &issuer.pubkey(), &other_mint.pubkey(), 82, &TOKEN), init];
+    send(&mut e.svm, &ixs, &issuer, &[&other_mint]).unwrap();
+    let wrong_ta = Keypair::new();
+    let provider = e.provider.insecure_clone();
+    token_account(&mut e.svm, &provider, &wrong_ta, &other_mint.pubkey(), &provider.pubkey());
+    expect_err(tx!(e, settle_ix(&e, 20, &ev.pubkey(), pod::OUTCOME_PASS, &wrong_ta.pubkey()), &ev), pod::error::WRONG_TOKEN_ACCOUNT);
+
+    // vault rent must go back to the issuer, not to the caller
+    let mut ix = settle_ix(&e, 20, &ev.pubkey(), pod::OUTCOME_PASS, &provider_ta);
+    ix.accounts[5] = AccountMeta::new(ev.pubkey(), false);
+    expect_err(send(&mut e.svm, &[ix], &ev, &[]), pod::error::WRONG_OWNER);
+    // a substituted vault
+    e.svm.expire_blockhash();
+    let mut ix = settle_ix(&e, 20, &ev.pubkey(), pod::OUTCOME_PASS, &provider_ta);
+    ix.accounts[2] = AccountMeta::new(e.issuer_ta.pubkey(), false);
+    expect_err(send(&mut e.svm, &[ix], &ev, &[]), pod::error::WRONG_VAULT);
+    // an account that is not one of this program's agreements
+    e.svm.expire_blockhash();
+    let mut ix = settle_ix(&e, 20, &ev.pubkey(), pod::OUTCOME_PASS, &provider_ta);
+    ix.accounts[1] = AccountMeta::new(e.issuer.pubkey(), false);
+    expect_err(send(&mut e.svm, &[ix], &ev, &[]), pod::error::WRONG_OWNER);
+    // the evaluator must sign
+    e.svm.expire_blockhash();
+    let mut ix = settle_ix(&e, 20, &ev.pubkey(), pod::OUTCOME_PASS, &provider_ta);
+    ix.accounts[0] = AccountMeta::new_readonly(ev.pubkey(), false);
+    expect_err(send(&mut e.svm, &[ix], &issuer, &[]), pod::error::NOT_SIGNER);
+
+    // still settles correctly afterwards, and the vault rent is refunded to the issuer
+    let issuer_lamports = e.svm.get_account(&issuer.pubkey()).unwrap().lamports;
+    let vault_lamports = e.svm.get_account(&pdas(&e, 20).1).unwrap().lamports;
+    e.svm.expire_blockhash();
+    tx!(e, settle_ix(&e, 20, &ev.pubkey(), pod::OUTCOME_PASS, &provider_ta), &ev).unwrap();
+    assert_eq!(balance(&e.svm, &provider_ta), 250_000_000);
+    assert_eq!(e.svm.get_account(&issuer.pubkey()).unwrap().lamports, issuer_lamports + vault_lamports);
+    // and cannot be expired after settling
+    warp_to(&mut e.svm, t.deadline + 1);
+    let anyone = e.provider.insecure_clone();
+    expect_err(tx!(e, expire_ix(&e, 20, &anyone.pubkey()), &anyone), pod::error::NOT_FUNDED);
+}
+
+#[test]
+fn settle_and_expire_do_not_overlap_at_the_deadline() {
+    let mut e = setup();
+    let issuer = e.issuer.insecure_clone();
+    let t = terms(&e, 30);
+    tx!(e, create_ix(&e, &t), &issuer).unwrap();
+    warp_to(&mut e.svm, t.deadline);
+    let anyone = e.provider.insecure_clone();
+    expect_err(tx!(e, expire_ix(&e, 30, &anyone.pubkey()), &anyone), pod::error::NOT_EXPIRED);
+    let ev = e.evaluator.insecure_clone();
+    tx!(e, settle_ix(&e, 30, &ev.pubkey(), pod::OUTCOME_FAIL, &e.provider_ta.pubkey()), &ev).unwrap();
+    assert_eq!(balance(&e.svm, &e.issuer_ta.pubkey()), 1_000_000_000);
 }
