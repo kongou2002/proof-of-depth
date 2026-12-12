@@ -652,7 +652,7 @@ export default function App() {
     <>
       <div className="topbar">
         <div className="brand">
-          <span className="mark" />
+          <img className="mark" src="./brand/mark.svg" width={22} height={22} alt="" />
           <b>Proof of Depth</b>
         </div>
         <span className="badge net">SOLANA DEVNET</span>

@@ -1,5 +1,7 @@
 # Proof of Depth
 
+![Proof of Depth: pay for depth, not volume](docs/screenshots/social-card.png)
+
 **Liquidity SLAs for long-tail Solana tokens: measured with CoinGecko onchain data, paid out by a Solana escrow.**
 
 Token teams pay market makers and liquidity providers to "support" their pool, and today they mostly judge the work by

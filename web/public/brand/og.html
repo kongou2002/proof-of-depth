@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proof of Depth — Pay for depth, not volume.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ground: #0A0B0D;
+      --surface: #111318;
+      --hairline: #3A4150;
+      --ink: #ECEFF4;
+      --muted: #9AA3B2;
+      --accent: #FFD400;
+      --up: #2BD47D;
+      --down: #FF5A5F;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--ground); color: var(--ink); font-family: Inter, system-ui, sans-serif; }
+    main {
+      position: relative;
+      width: 1200px;
+      height: 630px;
+      padding: 54px 64px 42px;
+      display: grid;
+      grid-template-columns: 480px 1fr;
+      grid-template-rows: auto 1fr auto;
+      column-gap: 44px;
+    }
+    main::before { content: ""; position: absolute; inset: 20px; border: 1px solid var(--hairline); pointer-events: none; }
+    header { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; font-size: 32px; font-weight: 600; letter-spacing: -1px; }
+    .message { align-self: center; }
+    h1 { font-size: 77px; line-height: .99; font-weight: 700; letter-spacing: -.075em; margin: 0; }
+    h1 span { color: var(--accent); }
+    .chart { align-self: center; border: 1px solid var(--hairline); border-radius: 8px; background: var(--surface); }
+    .chart-title {
+      margin: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--hairline);
+      font: 500 13px var(--mono);
+    }
+    .chart-title span, footer { color: var(--muted); }
+    .chart svg { display: block; width: 100%; font: 500 13px var(--mono); }
+    footer {
+      grid-column: 1 / -1;
+      border-top: 1px solid var(--hairline);
+      padding-top: 17px;
+      font: 500 15px var(--mono);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <svg width="48" height="48" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="6" fill="#FFD400"/>
+        <path d="M6 9h8m4 0h8" stroke="#0A0B0D" stroke-width="2"/>
+        <path d="M6 24h6v-4h7v-4h7" fill="none" stroke="#0A0B0D" stroke-width="3"/>
+        <rect x="24" y="14" width="4" height="4" fill="#0A0B0D"/>
+      </svg>
+      Proof of Depth
+    </header>
+    <section class="message">
+      <h1>Pay for depth,<br><span>not volume.</span></h1>
+    </section>
+    <section class="chart" aria-labelledby="chart-title">
+      <h2 class="chart-title" id="chart-title">Modeled shortfall <span>REPLAY · BPS</span></h2>
+      <svg viewBox="0 0 540 266" role="img" aria-labelledby="chart-description">
+        <title id="chart-description">TA/SOL sits above the 500 basis-point ceiling. TOWN/SOL stays below it. One stale slot is skipped.</title>
+        <path d="M53 34H508M53 113H508M53 192H508" fill="none" stroke="#3A4150"/>
+        <path d="M53 113H508" stroke="#FFD400" stroke-width="2" stroke-dasharray="7 6"/>
+        <g fill="#9AA3B2" text-anchor="end">
+          <text x="43" y="39">600</text>
+          <text x="43" y="118">500</text>
+          <text x="43" y="197">400</text>
+        </g>
+        <text x="503" y="102" text-anchor="end" fill="#FFD400">ceiling</text>
+        <path d="M64 63.2h0M246 60.9l91 1.6 91-11.9" fill="none" stroke="#FF5A5F" stroke-width="2"/>
+        <path d="M64 159.6h0M246 159.6l91 .8 91-.8" fill="none" stroke="#2BD47D" stroke-width="2"/>
+        <g fill="#FF5A5F">
+          <path d="M60 59.2h8v8h-8z M242 56.9h8v8h-8z M333 58.5h8v8h-8z M424 46.6h8v8h-8z"/>
+          <text x="445" y="55.6">TA</text>
+        </g>
+        <g fill="#2BD47D">
+          <circle cx="64" cy="159.6" r="4"/>
+          <circle cx="246" cy="159.6" r="4"/>
+          <circle cx="337" cy="160.4" r="4"/>
+          <circle cx="428" cy="159.6" r="4"/>
+          <text x="445" y="164.6">TOWN</text>
+        </g>
+        <text x="54" y="233" fill="#9AA3B2">4 valid samples per pool · 1 stale slot</text>
+      </svg>
+    </section>
+    <footer>Data by CoinGecko API · Solana devnet</footer>
+  </main>
+</body>
+</html>
